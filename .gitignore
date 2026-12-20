@@ -1,0 +1,28 @@
+# Dependências instaladas pelo npm
+node_modules/
+
+# Arquivos gerados pela compilação
+dist/
+dist-suportes/
+
+# Resultados de testes automatizados
+test-results/
+playwright-report/
+coverage/
+
+# Arquivos temporários e registros de execução
+*.log
+*.tmp
+
+# Arquivos de configuração local
+.env
+.env.*
+!.env.example
+
+# Arquivos auxiliares do macOS
+.DS_Store
+._*
+
+# Configurações locais de editores
+.vscode/
+.idea/
