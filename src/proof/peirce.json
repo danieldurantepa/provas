@@ -1,0 +1,266 @@
+{
+  "version": 2,
+  "exercise": "custom",
+  "profile": "Fitch/LPL",
+  "mode": "strict",
+  "goal": "((A → B) → A) → A",
+  "help": "instant",
+  "supports": true,
+  "premises": [],
+  "allowed": [
+    "Reit",
+    "→ Intro",
+    "→ Elim",
+    "∧ Intro",
+    "∧ Elim",
+    "∨ Intro",
+    "∨ Elim",
+    "↔ Intro",
+    "↔ Elim",
+    "¬ Intro",
+    "¬ Elim",
+    "⊥ Intro",
+    "⊥ Elim"
+  ],
+  "items": [
+    {
+      "kind": "block",
+      "id": "821654b3-6e19-47b4-aed1-e7453435c81e",
+      "open": false,
+      "items": [
+        {
+          "kind": "hyp",
+          "text": "¬A",
+          "id": "e63d9628-f58c-4f80-a89b-400025247050",
+          "rule": null,
+          "refs": []
+        },
+        {
+          "kind": "block",
+          "id": "6b83e568-2d2b-4378-abc5-d273f7bad640",
+          "open": false,
+          "items": [
+            {
+              "kind": "hyp",
+              "text": "A",
+              "id": "27e3c5ed-69f3-4a9f-814a-cf16d8c46ebc",
+              "rule": null,
+              "refs": []
+            },
+            {
+              "kind": "step",
+              "text": "⊥",
+              "id": "569cd71e-517c-404d-b0b5-48b3241d718f",
+              "rule": "⊥ Intro",
+              "refs": [
+                "e63d9628-f58c-4f80-a89b-400025247050",
+                "27e3c5ed-69f3-4a9f-814a-cf16d8c46ebc"
+              ]
+            },
+            {
+              "kind": "step",
+              "text": "B",
+              "id": "5ccb001f-a71e-4f3e-befb-2dc1f26f743e",
+              "rule": "⊥ Elim",
+              "refs": [
+                "569cd71e-517c-404d-b0b5-48b3241d718f"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "A → B",
+          "id": "7ea7ab5e-1bbf-4fd8-b6dd-8972a37f5a48",
+          "rule": "→ Intro",
+          "refs": [
+            "6b83e568-2d2b-4378-abc5-d273f7bad640"
+          ]
+        },
+        {
+          "kind": "block",
+          "id": "c478d132-c9cc-43b1-a1d2-c45a02870ea2",
+          "open": false,
+          "items": [
+            {
+              "kind": "hyp",
+              "text": "(A → B) → A",
+              "id": "ee71a98a-02c5-49a8-86b3-4bbb99008db7",
+              "rule": null,
+              "refs": []
+            },
+            {
+              "kind": "step",
+              "text": "A",
+              "id": "8a2be96f-30bd-4781-8899-06edbc5febda",
+              "rule": "→ Elim",
+              "refs": [
+                "7ea7ab5e-1bbf-4fd8-b6dd-8972a37f5a48",
+                "ee71a98a-02c5-49a8-86b3-4bbb99008db7"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "((A → B) → A) → A",
+          "id": "28a966ce-d004-4244-ae7a-7328381c0508",
+          "rule": "→ Intro",
+          "refs": [
+            "c478d132-c9cc-43b1-a1d2-c45a02870ea2"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "block",
+      "id": "492264d7-2011-4e95-96a0-14cdac165133",
+      "open": false,
+      "items": [
+        {
+          "kind": "hyp",
+          "text": "A",
+          "id": "737213ea-d27a-44a0-a785-55ddb40dd190",
+          "rule": null,
+          "refs": []
+        },
+        {
+          "kind": "block",
+          "id": "2859e1c7-5290-4c76-961e-6b75047de7e8",
+          "open": false,
+          "items": [
+            {
+              "kind": "hyp",
+              "text": "(A → B) → A",
+              "id": "47826fad-eabf-407b-b4d3-73d5ec99592a",
+              "rule": null,
+              "refs": []
+            },
+            {
+              "kind": "step",
+              "text": "A",
+              "id": "fc862210-4de6-48ab-ba79-fddc8c927125",
+              "rule": "Reit",
+              "refs": [
+                "737213ea-d27a-44a0-a785-55ddb40dd190"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "((A → B) → A) → A",
+          "id": "335e9285-8872-44eb-8c1d-61a8c5bba6fa",
+          "rule": "→ Intro",
+          "refs": [
+            "2859e1c7-5290-4c76-961e-6b75047de7e8"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "block",
+      "id": "c1e0fa9c-dd0f-4fa2-a1c5-07cb356a4cc4",
+      "open": false,
+      "items": [
+        {
+          "kind": "hyp",
+          "text": "¬(A ∨ ¬A)",
+          "id": "6ecbb7d7-82de-4fe8-9170-830945f22ac7",
+          "rule": null,
+          "refs": []
+        },
+        {
+          "kind": "block",
+          "id": "f418d35c-ee63-47cb-94af-3ea894bf94ff",
+          "open": false,
+          "items": [
+            {
+              "kind": "hyp",
+              "text": "A",
+              "id": "dbf0c11b-7228-40e7-afed-bc8677d4d001",
+              "rule": null,
+              "refs": []
+            },
+            {
+              "kind": "step",
+              "text": "A ∨ ¬A",
+              "id": "ee248566-14a5-4e41-be10-a40f114db6ae",
+              "rule": "∨ Intro",
+              "refs": [
+                "dbf0c11b-7228-40e7-afed-bc8677d4d001"
+              ]
+            },
+            {
+              "kind": "step",
+              "text": "⊥",
+              "id": "65e822c9-ce5e-4f2a-970c-69fcfe1887cb",
+              "rule": "⊥ Intro",
+              "refs": [
+                "6ecbb7d7-82de-4fe8-9170-830945f22ac7",
+                "ee248566-14a5-4e41-be10-a40f114db6ae"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "¬A",
+          "id": "3ad628db-c848-4fce-9f96-402371d80ae3",
+          "rule": "¬ Intro",
+          "refs": [
+            "f418d35c-ee63-47cb-94af-3ea894bf94ff"
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "A ∨ ¬A",
+          "id": "1123e0f5-2434-4926-9b5a-1443de2e0fe0",
+          "rule": "∨ Intro",
+          "refs": [
+            "3ad628db-c848-4fce-9f96-402371d80ae3"
+          ]
+        },
+        {
+          "kind": "step",
+          "text": "⊥",
+          "id": "6addf7f0-0354-476d-9c58-eae81dde0b10",
+          "rule": "⊥ Intro",
+          "refs": [
+            "6ecbb7d7-82de-4fe8-9170-830945f22ac7",
+            "1123e0f5-2434-4926-9b5a-1443de2e0fe0"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "step",
+      "text": "¬¬(A ∨ ¬A)",
+      "id": "5180b69d-06b2-4343-b320-c6b6ecd065bf",
+      "rule": "¬ Intro",
+      "refs": [
+        "c1e0fa9c-dd0f-4fa2-a1c5-07cb356a4cc4"
+      ]
+    },
+    {
+      "kind": "step",
+      "text": "A ∨ ¬A",
+      "id": "900907c2-dc15-4d6b-b5f6-34089bfffe47",
+      "rule": "¬ Elim",
+      "refs": [
+        "5180b69d-06b2-4343-b320-c6b6ecd065bf"
+      ]
+    },
+    {
+      "kind": "step",
+      "text": "((A → B) → A) → A",
+      "id": "4b2b4dcb-674a-446c-b1c0-81fc01282564",
+      "rule": "∨ Elim",
+      "refs": [
+        "900907c2-dc15-4d6b-b5f6-34089bfffe47",
+        "492264d7-2011-4e95-96a0-14cdac165133",
+        "821654b3-6e19-47b4-aed1-e7453435c81e"
+      ]
+    }
+  ]
+}
