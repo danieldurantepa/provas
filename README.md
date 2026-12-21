@@ -1,17 +1,23 @@
 # Provas
 
-**Editor de dedução natural proposicional · Versão 1.1.1**
+**Editor de provas lógicas em dedução natural · Versão 1.1.1 (proposicional)**
 
 [Abrir o Provas no navegador](https://danieldurantepa.github.io/provas/)
 
-O Provas permite construir e verificar demonstrações em dedução natural no estilo Fitch. Você pode escolher um dos 24 exercícios ou escrever as premissas e a conclusão de um argumento próprio. Para demonstrar um teorema, deixe vazio o campo das premissas.
+O Provas permite construir e verificar demonstrações lógicas em dedução natural no estilo Fitch. Você pode escolher um dos 24 exercícios, abrir um arquivo de exercício preparado anteriormente ou inserir as premissas e a conclusão de um argumento próprio.
 
-O editor confere cada aplicação de regra, o alcance das hipóteses e as dependências entre as linhas. Ele avalia a demonstração que você construiu. Uma tentativa incorreta, por si só, nada diz sobre a validade do argumento.
+Para demonstrar um teorema, deixe vazio o campo das premissas e insira apenas a conclusão.
+
+Para avaliar a demonstração que você construiu, o editor confere cada aplicação de regra, o alcance das hipóteses e as dependências entre as linhas.
+
+Você pode escolher entre dois sistemas formais de lógica proposicional, o do livro *Language, Proof and Logic* (LPL) e o do livro *Para Todxs – Natal*.
+
+O Provas ainda é um protótipo. A versão 1.1.1 é a primeira versão estável para uso em sala de aula. Para as próximas versões, pretendemos incluir a lógica de primeira ordem, sistemas modais e sistemas não clássicos, além de ferramentas mais sofisticadas de verificação.
 
 ## Para começar
 
-1. Escolha o sistema indicado na atividade, **LPL** ou **Para Tod*x*s**.
-2. Para conhecer o editor, abra **Prova › Exemplo de prova**. Você pode editar a demonstração da lei de Peirce. Para começar outro argumento, use **Arquivo › Novo exercício…**.
+1. Escolha um dos sistemas formais, **LPL** ou **Para Tod*x*s**.
+2. Para conhecer as funcionalidades do Provas, abra **Prova › Exemplo de prova**. Você verá e poderá editar uma demonstração da lei de Peirce. Para começar outro argumento, use **Arquivo › Novo exercício…**.
 3. Escreva uma fórmula, escolha a regra e clique nos números das linhas que a justificam. Para citar uma subprova encerrada, clique no número de uma de suas linhas ao aplicar a regra correspondente.
 4. Clique em **Verificar prova**. Chegar à fórmula desejada e ter uma prova verificada são coisas distintas. Confira também as justificações e as hipóteses de que a conclusão depende.
 
@@ -19,17 +25,27 @@ O editor confere cada aplicação de regra, o alcance das hipóteses e as depend
 | --- | --- | --- | --- | --- | --- | --- |
 | Digite | `*n` | `*e` | `*o` | `*i` | `*b` | `*a` |
 
-Os perfis diferem em algumas regras e na maneira de escrever justificações. Por exemplo, no LPL, de ¬¬P obtemos P por ¬ Elim. No Para Tod*x*s, ¬E se aplica a uma sentença e à sua negação para obter ⊥. Nesse perfil, a prova indireta (PI) permite concluir P ao encerrar uma subprova que parte de ¬P e chega a ⊥.
+Os dois sistemas diferem em algumas regras e na maneira de escrever justificações. Por exemplo, no LPL, de **¬¬P** obtemos **P** por **¬ Elim**. No Para Tod*x*s, **¬E** se aplica a uma sentença e à sua negação para obter **⊥**. Nesse perfil, a prova indireta (**PI**) permite concluir **P** ao encerrar uma subprova que parte de **¬P** e chega a **⊥**.
 
-## Como guardar uma prova
+## Como salvar uma prova
 
 **Salve antes de fechar a página.** O editor não salva automaticamente.
 
-- **Arquivo › Salvar prova…** grava um arquivo JSON. Guarde esse arquivo mesmo se a prova estiver incompleta.
+- **Arquivo › Salvar prova…** grava um arquivo `.json`. Guarde esse arquivo mesmo se a prova estiver incompleta.
 - **Arquivo › Abrir prova…** recupera o trabalho para continuar a edição. Use esse comando também para abrir atividades recebidas do professor.
-- **Arquivo › Exportar PDF…** gera uma cópia para leitura ou impressão. Para retomar a edição, use o JSON.
+- **Arquivo › Exportar PDF…** gera uma cópia para leitura ou impressão.
 
-A verificação é feita no próprio navegador, sem modelos de linguagem. O editor não envia as provas a um servidor. Para trabalhar sem conexão, abra [docs/index.html](docs/index.html) no GitHub, use **Download raw file** e abra a cópia baixada no navegador.
+## Como usar o Provas sem conexão com a internet
+
+O Provas roda no seu navegador e verifica as provas localmente, sem usar inteligência artificial. Você pode guardar uma cópia do editor no computador e usá-la mesmo sem conexão com a internet.
+
+1. Com a [página do Provas](https://danieldurantepa.github.io/provas/) aberta, use o comando **Salvar página como…** do menu do navegador.
+2. Se o navegador oferecer opções de formato, escolha **Página da Web, somente HTML** (*Webpage, HTML Only*). Dê ao arquivo um nome como `Provas-1.1.1.html`.
+3. Para usar o editor sem conexão, abra esse arquivo no navegador.
+
+**Salvar o editor e salvar uma prova são operações diferentes.** No Provas, **Arquivo › Salvar prova…**, `Ctrl+S` e `⌘S` salvam a demonstração em um arquivo `.json`. Para continuar o trabalho, abra o editor e use **Arquivo › Abrir prova…**.
+
+Se preferir baixar o editor pelo GitHub, abra [docs/index.html](docs/index.html) e clique em **Download raw file**. O arquivo `index.html` da raiz do repositório serve para o desenvolvimento.
 
 ## Código-fonte e compilação
 
@@ -64,7 +80,7 @@ Natal, RN, Brasil.
 
 [Página pessoal](https://www.danieldurante.net.br/) · [daniel.durante@ufrn.br](mailto:daniel.durante@ufrn.br)
 
-O Provas foi concebido e desenvolvido por Daniel Durante, com o auxílio de ferramentas de inteligência artificial da OpenAI (ChatGPT e Codex) na implementação, nos testes e na documentação do software.
+O Provas foi concebido e desenvolvido por Daniel Durante, com o auxílio de ferramentas de inteligência artificial (ChatGPT e Codex) na implementação, nos testes e na documentação do software.
 
 A concepção didática, a especificação dos sistemas formais, a definição das regras de inferência e as decisões relativas ao funcionamento do editor são de responsabilidade do autor.
 
@@ -74,6 +90,6 @@ O mecanismo de verificação das provas é inteiramente algorítmico, determiní
 
 Copyright © 2026 Daniel Durante.
 
-Este programa é software livre, distribuído sob os termos da [Licença Pública Geral GNU, versão 3](LICENSE) (GPLv3).
+Este é um software livre, distribuído sob os termos da [Licença Pública Geral GNU, versão 3](LICENSE) (GPLv3). Você é livre para usar, copiar, modificar e distribuir este software e suas versões derivadas, inclusive para fins comerciais, desde que mantenha esta mesma licença e disponibilize o código-fonte correspondente em suas distribuições.
 
 Os componentes de terceiros conservam suas [licenças próprias](docs/TERCEIROS.txt).
