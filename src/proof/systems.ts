@@ -1,3 +1,4 @@
+import { firstUse } from './firstUse'
 import { equal } from '../logic/formula'
 import {
   indexProof,
@@ -41,6 +42,7 @@ export function citations(book: Book, r: Row) {
     order = ids.map((_, i) => i)
   if (book.profile !== PT) return order
   const rule = r.line.rule
+  if (rule === '∧ Intro') return firstUse(book, r) ?? order
   if (rule === '∨ Elim')
     return order.sort(
       (i, j) => Number(book.blocks.has(ids[i] ?? '')) - Number(book.blocks.has(ids[j] ?? '')),

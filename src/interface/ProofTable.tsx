@@ -23,7 +23,6 @@ type Props = {
   write: (r: Row, value: string) => void
   unref: (r: Row, i: number) => void
   blocked: (message: string) => void
-  enter: () => void
   inspect: (r: Row) => void
 }
 const labels = {
@@ -37,7 +36,12 @@ const labels = {
 function State({ result, inspect }: { result: Result; inspect: () => void }) {
   const s = result.state
   return (
-    <button className={'state ' + s} title={result.message} onClick={inspect} aria-label={labels[s]}>
+    <button
+      className={'state ' + s}
+      aria-description={result.message}
+      onClick={inspect}
+      aria-label={labels[s]}
+    >
       {s === 'ok' ? (
         <Check />
       ) : s === 'missing' || s === 'pendingBelow' ? (
@@ -61,7 +65,6 @@ function FormulaField({
   write,
   focus,
   blocked,
-  enter,
   maxWidth,
   suggestion,
   measure,
@@ -72,7 +75,6 @@ function FormulaField({
   write: Props['write']
   focus: Props['focus']
   blocked: Props['blocked']
-  enter: Props['enter']
   suggestion: string
   maxWidth: number
   measure: (s: string) => number
@@ -133,16 +135,13 @@ function FormulaField({
       onCut={fixed}
       onDrop={fixed}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return
         if (
           !e.ctrlKey &&
           !e.metaKey &&
           (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')
         )
           fixed()
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          enter()
-        }
       }}
       onChange={(e) => {
         const t = e.target,
@@ -171,7 +170,6 @@ export function ProofTable(props: Props) {
     focus,
     write,
     cite,
-    enter,
     blocked,
     unref,
     choose,
@@ -299,6 +297,10 @@ export function ProofTable(props: Props) {
             active = !reading && l.id === current.line.id
           const object = reading ? undefined : selection(book, current, r)
           const picked = object !== undefined && current.line.refs.includes(object)
+          // D57. O bloco inteiro, inclusive seus blocos internos, tem a
+          // mesma identidade de citação. Só há uma faixa entre referências distintas.
+          const above = picked && previous ? selection(book, current, previous) : undefined
+          const separate = above !== undefined && above !== object && current.line.refs.includes(above)
           const blockID = r.path.at(-1),
             lastPremise = l.kind === 'premise' && (n === firstNotPremise || n === book.rows.length)
           const result = checked.includes(l.id) ? results.get(l.id) : undefined
@@ -306,7 +308,12 @@ export function ProofTable(props: Props) {
           return (
             <div
               key={l.id}
-              className={'step grid' + (active ? ' active' : '') + (picked ? ' picked' : '')}
+              className={
+                'step grid' +
+                (active ? ' active' : '') +
+                (picked ? ' picked' : '') +
+                (separate ? ' separate-pick' : '')
+              }
               data-line={n}
               onMouseDownCapture={(e) => {
                 if (reading) e.preventDefault()
@@ -326,7 +333,7 @@ export function ProofTable(props: Props) {
                 <button
                   className="focus-strip"
                   aria-label={'Focar linha ' + n}
-                  title={'Mover o foco para a linha ' + n}
+                  aria-description={'Mover o foco para a linha ' + n}
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => resume(r)}
@@ -335,7 +342,7 @@ export function ProofTable(props: Props) {
                   aria-label={'Linha ' + n}
                   tabIndex={reading ? -1 : 0}
                   aria-pressed={picked}
-                  title={
+                  aria-description={
                     reading
                       ? 'Editar linha ' + n
                       : object
@@ -391,7 +398,7 @@ export function ProofTable(props: Props) {
                   </div>
                 ) : (
                   <FormulaField
-                    {...{ r, active, reading, focus, write, enter, blocked, measure }}
+                    {...{ r, active, reading, focus, write, blocked, measure }}
                     suggestion={active ? props.suggestion : ''}
                     maxWidth={availableWidth}
                   />
@@ -417,7 +424,7 @@ export function ProofTable(props: Props) {
                             key={i}
                             className={id ? '' : 'lost'}
                             onClick={() => unref(r, i)}
-                            title={
+                            aria-description={
                               reading ? 'Editar linha ' + n : 'Retirar referência ' + book.label(id)
                             }
                             aria-label={'Retirar referência ' + book.label(id)}

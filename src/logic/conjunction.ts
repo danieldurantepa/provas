@@ -38,7 +38,7 @@ export function matchesGoal(line?: Formula, goal?: Formula): boolean {
 // D34.2. A partir de uma posição só há uma leitura possível de cada
 // suporte. Se ele cabe inteiro, nenhum filho próprio pode ocupar o mesmo
 // lugar. Caso contrário, é necessário consumir todos os filhos em ordem.
-function consume(source: Formula, target: Formula[], start: number): number {
+export function consume(source: Formula, target: Formula[], start: number): number {
   if (equal(source, target[start])) return start + 1
   if (source.op !== '∧') return -1
   for (const child of source.args) {

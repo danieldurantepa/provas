@@ -1,6 +1,7 @@
-import { type Profile, PT } from '../proof/model'
+import { type Profile, type Rule, rulesFor, LPL, PT } from '../proof/model'
+import { ruleLabel } from '../proof/systems'
 import notices from '../../docs/TERCEIROS.txt?raw'
-import { useRef, useEffect, type ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 export function SystemName({ profile }: { profile: Profile }) {
   return profile === PT ? (
@@ -38,7 +39,7 @@ export function Dialog({
       <div className="dialogBody">
         <header>
           <h2>{title}</h2>
-          <button aria-label="Fechar janela" onClick={close}>
+          <button aria-label="Fechar janela" data-key="Esc" onClick={close}>
             <X />
           </button>
         </header>
@@ -47,172 +48,258 @@ export function Dialog({
     </dialog>
   )
 }
+
+// Exemplos para consulta. O julgamento dos passos é feito em logic/verify.
+const examples: Record<Rule, [string, string, string]> = {
+  Reit: [
+    'Reiteração',
+    'De uma linha acessível com P ∧ Q, repita P ∧ Q.',
+    'Q ∧ P troca a ordem. Outro erro é citar a hipótese de um bloco já encerrado para repeti-la fora do bloco.',
+  ],
+  '→ Intro': [
+    'Introdução do condicional',
+    'Cite um bloco fechado que começa em P e termina em Q para obter P → Q. Com a hipótese P sozinha, o bloco 1–1 justifica P → P.',
+    'Só a hipótese P não justifica P → Q. É preciso chegar a Q sob essa hipótese.',
+  ],
+  '→ Elim': [
+    'Eliminação do condicional',
+    'De P → Q e P, conclua Q.',
+    'De P → Q e Q, passar a P é afirmar o consequente. A regra pede o antecedente.',
+  ],
+  '∧ Intro': [
+    'Introdução da conjunção',
+    'De A e B, obtenha A ∧ B ∧ A. Cite cada linha uma só vez. De A ∧ B e C, obtenha (A ∧ B) ∧ C. Se a abertura estiver permitida, também pode escrever A ∧ B ∧ C.',
+    'De A ∧ B e C, não obtenha A ∧ C diretamente. Mesmo na abertura, o grupo deve conservar todos os componentes, juntos e na mesma ordem.',
+  ],
+  '∧ Elim': [
+    'Eliminação da conjunção',
+    'De P ∧ (Q ∧ R), extraia Q ∧ R. Dessa nova linha, extraia R.',
+    'Passar diretamente a R pula um nível. Extraia um componente imediato por vez.',
+  ],
+  '∨ Intro': [
+    'Introdução da disjunção',
+    'De A, obtenha B ∨ A. O disjunto acrescentado é de sua escolha.',
+    'Para escrever B ∨ (A ∨ C) a partir de A, é preciso obter A ∨ C primeiro.',
+  ],
+  '∨ Elim': [
+    'Eliminação da disjunção',
+    'Cite A ∨ B e dois blocos fechados. Sob A, obtenha C. Sob B, obtenha C também. Conclua C. Para A ∨ A ∨ B, basta um caso sob A e outro sob B.',
+    'Se o segundo caso termina em D, os dois casos não justificam C. Em A ∨ (A ∨ B), os casos imediatos são A e A ∨ B.',
+  ],
+  '↔ Intro': [
+    'Introdução do bicondicional',
+    'Com um bloco de A até B e outro de B até A, obtenha A ↔ B. Para A ↔ A, use dois blocos distintos.',
+    'Duas linhas com condicionais recíprocos não substituem os dois blocos.',
+  ],
+  '↔ Elim': [
+    'Eliminação do bicondicional',
+    'De A ↔ B e B, obtenha A. Com o mesmo bicondicional e A, obtenha B.',
+    'O bicondicional sozinho não justifica nenhum dos lados.',
+  ],
+  '¬ Intro': [
+    'Introdução da negação',
+    'Suponha A e obtenha ⊥. Encerre a subprova e cite o bloco para concluir ¬A.',
+    'Terminar o bloco em ¬A sem chegar a ⊥ não satisfaz a regra.',
+  ],
+  '¬ Elim': [
+    'Eliminação da negação',
+    'De ¬¬A, obtenha A.',
+    'De ¬¬¬¬A, passar diretamente a A elimina dois pares. Para cada par é necessário um passo.',
+  ],
+  '⊥ Intro': [
+    'Introdução do absurdo',
+    'De A e ¬A, obtenha ⊥.',
+    'P e ¬(P ∧ Q) não são uma fórmula e sua negação.',
+  ],
+  '⊥ Elim': [
+    'Eliminação do absurdo',
+    'De uma linha com ⊥, obtenha qualquer fórmula, por exemplo, B.',
+    'Citar apenas P e ¬P aqui não basta. Primeiro obtenha uma linha com ⊥.',
+  ],
+  PI: [
+    'Prova indireta',
+    'Suponha ¬A, obtenha ⊥ e encerre o bloco. Cite o bloco inteiro para concluir A.',
+    'Uma linha com ¬¬A não basta para aplicar PI. Um bloco de A até ⊥ justifica ¬A por ¬I.',
+  ],
+}
+function Rules({ system }: { system: Profile }) {
+  return (
+    <>
+      {rulesFor(system).map((rule) => {
+        const [name, positive, negative] =
+          system === PT && rule === '¬ Elim'
+            ? [
+                'Eliminação da negação',
+                'De ¬A e A, conclua ⊥. Pode clicar nas linhas em qualquer ordem.',
+                'Uma única linha com ¬¬A não permite concluir A por ¬E neste sistema. Também não basta citar ¬A e B para obter ⊥.',
+              ]
+            : examples[rule]
+        return (
+          <details key={system + rule} className="rule-help">
+            <summary>
+              <b>{ruleLabel(system, rule)}</b>
+              {name}
+            </summary>
+            <p>
+              <strong>Exemplo.</strong> {positive}
+            </p>
+            <p>
+              <strong>Erro frequente.</strong> {negative}
+            </p>
+          </details>
+        )
+      })}
+    </>
+  )
+}
 export function Guide({ profile, insertion }: { profile: Profile; insertion: boolean }) {
+  const [system, choose] = useState(profile)
   return (
     <div className="guide">
-      <p>
-        Escolha o exercício no alto da tela. Para começar uma demonstração condicional, use{' '}
-        <b>Nova subprova</b> e escreva a hipótese. Em <b>Argumento próprio</b>, digite uma premissa por
-        linha ou deixe a lista vazia. Informe a conclusão. As regras e ajudas ficam fixas ao começar. Uma
-        nova escolha abre outra tentativa. Reit é uma regra estrutural sempre disponível.
-      </p>
-      <h3>Sistema e exemplo</h3>
-      <p>
-        Escolha LPL ou <SystemName profile={PT} /> na barra superior. A prova recebida em arquivo mantém
-        o sistema escolhido por quem a preparou. Para criar outra atividade use{' '}
-        <b>Arquivo › Novo exercício…</b>.
-      </p>
-      <p>
-        Em <b>Prova › Exemplo de prova</b>, abra uma cópia editável da lei de Peirce. Compare os casos ¬A
-        e A nas linhas 1–8 e 9–12. Por que basta, agora, demonstrar A ∨ ¬A? Observe o bloco 13–19. No
-        LPL, use ¬ Intro e ¬ Elim. No <SystemName profile={PT} />, PI permite concluir o terceiro
-        excluído diretamente. Se a cópia ainda estiver intacta, troque o sistema para comparar as duas
-        versões.
-      </p>
-      <h3>Ver a prova e mudar o foco</h3>
-      <p>
-        Clique no espaço branco ao lado ou abaixo das linhas, use <b>Prova › Visualizar prova</b> ou
-        pressione <kbd>Esc</kbd>. Os destaques saem e as justificações ficam. Clique novamente no fundo
-        para voltar à linha em que estava ou clique em outra linha para editá-la. Os suportes ficam como
-        estavam.
-      </p>
-      <p>
-        Clique na margem à esquerda do número para mudar o foco sem citar a linha. Use <kbd>↑</kbd> e{' '}
-        <kbd>↓</kbd> para mover o triângulo uma linha por vez, inclusive em subprovas. Uma fórmula com
-        quebra de linha conta como um só passo. Se a janela ficar estreita, role a prova na horizontal
-        para ver as justificações.
-      </p>
-      <h3>Como editar</h3>
-      <p>
-        Clique na <b>fórmula</b> para editá-la. Clique no <b>número</b> de uma linha anterior para
-        citá-la. Repita o clique para retirar a citação. Ao sair de uma subprova, cite o bloco pelo
-        número de qualquer linha dele.
-      </p>
-      <p>
-        Use os símbolos da barra ou digite <kbd>-&gt;</kbd> e <kbd>&lt;-&gt;</kbd>. Escreva{' '}
-        <kbd>P12</kbd> para P₁₂. A tecla <kbd>Enter</kbd> insere um passo. Use parênteses para separar
-        conectivos diferentes ou encadear condicionais.
-      </p>
-      <p>
-        Em <b>Regra</b>, escolha <b>Intro</b> ou <b>Elim</b> e depois o símbolo. <b>Reit</b> é uma
-        escolha direta. Para retirar a regra, clique no × da linha em foco. As setas percorrem o menu e{' '}
-        <kbd>Esc</kbd> volta um nível.
-      </p>
-      <p>
-        Digite o asterisco e a letra em sequência, inclusive nas premissas e na conclusão. <kbd>*n</kbd>{' '}
-        ¬, <kbd>*e</kbd> ∧, <kbd>*o</kbd> ∨, <kbd>*i</kbd> →, <kbd>*b</kbd> ↔ e <kbd>*a</kbd> ⊥. Por
-        exemplo, p*i*nq escreve P → ¬Q. As letras das fórmulas passam a maiúsculas, inclusive ao colar.
-      </p>
-      <p>
-        Nova subprova aproveita o passo vazio em foco. Se já há um passo externo depois do bloco, passe a
-        ele para encerrar ou clique em Encerrar subprova. No fim da prova, use Encerrar subprova para
-        retornar ao nível externo. Use <b>Excluir passo</b> para retirar uma linha. Na hipótese, o mesmo
-        botão oferece <b>Excluir subprova</b> e pede confirmação se houver outros passos no bloco.
-      </p>
-      <p>
-        Ao abrir um arquivo, o cadeado indica que as regras e ajudas estão fixas. Clique no nome do
-        exercício para consultá-las. Recomeçar conserva essas escolhas.
-      </p>
-      <h3>Quando a prova está pronta</h3>
-      <p>
-        Clique em <b>Verificar prova</b>, inclusive ao reabrir um arquivo. <b>Demonstrada</b> indica que
-        a conclusão foi demonstrada no nível principal. Se aparecer <b>Exercício em aberto</b>, clique em
-        <b> Revisar</b>. Corrija erros e pendências, encerre as subprovas e retire os passos posteriores
-        à demonstração. Com <b>Prova verificada</b>, a tarefa está concluída. A retirada de passos
-        intermediários dispensáveis é opcional.
-      </p>
-      <p>
-        Para uma conclusão como A ∧ B ∧ C, o editor também reconhece uma linha correta com (A ∧ B) ∧ C ou
-        A ∧ (B ∧ C) no nível principal. A ordem e as repetições precisam ser as mesmas. O agrupamento
-        escrito continua valendo para a aplicação das regras.
-      </p>
-      <h3>Regras do exercício</h3>
-      <p>
-        <b>Reit</b> repete a fórmula de uma linha acessível. De P ∧ Q obtenha P ∧ Q. A ordem Q ∧ P é
-        diferente.
-      </p>
-      <p>
-        <b>→ Elim</b> exige um condicional e seu antecedente. De P → Q e P, obtenha Q. Com P → Q e Q,
-        obter P é incorreto.
-      </p>
-      <p>
-        <b>→ Intro</b> cita um bloco fechado. Se começar em P e terminar em Q, obtenha P → Q. A hipótese
-        P pode, sozinha, justificar P → P. Se ela ocupa a linha 1, encerre a subprova e cite o bloco 1–1.
-        Também pode reiterar P antes de encerrar. Uma hipótese P sozinha não justifica P → Q.
-      </p>
-      <p>
-        <b>∧ Intro</b> reúne as fórmulas inteiras. Com A ∧ B e C, escreva (A ∧ B) ∧ C. Para A ∧ B ∧ C, na
-        modalidade estrita, obtenha A e B separadamente por ∧ Elim. Se o exercício permitir abrir
-        conjunções em ∧ Intro, pode reunir A ∧ B e C diretamente em A ∧ B ∧ C. Ao abrir um grupo,
-        mantenha todos os seus componentes juntos e na ordem original. De A ∧ B e C, nem A ∧ C nem B ∧ A
-        ∧ C são permitidos com essas duas citações.
-      </p>
-      <p>
-        Com o preenchimento habilitado, cite apenas A e verifique o passo em branco para obter A ∧ A. Com
-        dois ou mais suportes, a sugestão no modo imediato segue a ordem dos cliques. Clique em{' '}
-        <b>Aceitar fórmula sugerida</b> ou verifique o passo.
-      </p>
-      <p>
-        <b>∧ Elim</b> extrai um componente imediato. De P ∧ (Q ∧ R), obtenha Q ∧ R. Para obter R, aplique
-        a regra novamente a esta última linha. Com o preenchimento habilitado e a conclusão em branco,
-        clique na parte destacada que quer extrair da linha citada.
-      </p>
-      <p>
-        <b>∨ Intro</b> permite obter B ∨ A de A. Para obter B ∨ (A ∨ C) de A, é preciso introduzir antes
-        A ∨ C. Escreva a disjunção desejada.
-      </p>
-      <p>
-        <b>∨ Elim</b> cita a disjunção e os blocos dos casos. Para A ∨ B, derive C sob A e também sob B.
-        Terminar um caso em D e outro em C impede a conclusão. Em (B ∧ A) ∨ A, derive A por ∧ Elim no
-        primeiro caso. No segundo, basta abrir e encerrar o bloco com A. Cite o bloco inteiro, mesmo com
-        uma única linha. Em A ∨ A ∨ B, um caso sob A e um sob B bastam. Também se aceitam dois casos sob
-        A e um sob B. Em A ∨ (A ∨ B), assuma A e A ∨ B nos respectivos casos.
-      </p>
-      <p>
-        <b>↔ Intro</b> exige dois blocos em sentidos opostos. De A até B e de B até A justificam A ↔ B.
-        Duas linhas com condicionais recíprocos não substituem os blocos. Para P ↔ P, use dois blocos
-        distintos, cada um com a hipótese P.
-      </p>
-      <p>
-        <b>↔ Elim</b> admite as duas direções. Com A ↔ B e B, conclua A. Apenas o bicondicional não basta
-        para obter um dos lados.
-      </p>
-      <p>
-        <b>¬ Intro</b> exige uma subprova que começa em A e termina em ⊥ para concluir ¬A. Terminar em ¬A
-        por si só não atende à regra. Se a hipótese já for ⊥, o bloco sozinho permite concluir ¬⊥.
-      </p>
-      {profile === PT ? (
-        <>
-          <p>
-            <b>¬E</b> conclui ⊥ a partir de ¬A e A. As duas linhas podem ser citadas em qualquer ordem.
-            ¬A e B não bastam. Uma única linha com ¬¬A também não basta.
-          </p>
-          <p>
-            <b>PI</b> significa prova indireta. Para concluir A, suponha ¬A, derive ⊥ e cite o bloco
-            encerrado inteiro. De um bloco que vai de A a ⊥, use ¬ Intro para obter ¬A. PI aparece no
-            primeiro menu de regras.
-          </p>
-          <p>
-            As justificações abreviam Intro e Elim como I e E. Por exemplo, →E cita o condicional antes
-            do antecedente.
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            <b>¬ Elim</b> retira duas negações iniciais. De ¬¬¬¬A obtenha ¬¬A. Para chegar a A, repita a
-            operação.
-          </p>
-          <p>
-            <b>⊥ Intro</b> exige uma fórmula e sua negação. P e ¬P justificam ⊥. P e ¬(P ∧ Q) não formam
-            o par exigido.
-          </p>
-        </>
-      )}
-      <p>
-        <b>⊥ Elim</b> permite escrever qualquer fórmula a partir de ⊥. Com P e ¬P em linhas distintas,
-        primeiro obtenha ⊥ por {profile === PT ? '¬E' : '⊥ Intro'}.
-      </p>
+      <details open>
+        <summary>Por onde começar?</summary>
+        <p>
+          Recebeu uma atividade? Use <b>Abrir prova</b> e escolha o arquivo <kbd>.json</kbd>. Clique no
+          nome ao lado do cadeado para consultar as regras e as condições da atividade.
+        </p>
+        <p>
+          Em <b>Escolher exercício</b>, há 24 argumentos. Em <b>Insira seu argumento</b>, escreva uma
+          premissa por linha e a conclusão. Para demonstrar um teorema, deixe as premissas em branco.
+        </p>
+        <p>
+          Se já estiver trabalhando, use <b>Arquivo › Novo exercício…</b> para iniciar outra tentativa.
+        </p>
+      </details>
+      <details className="tutorial">
+        <summary>Faça uma primeira prova</summary>
+        <p>
+          Suponha que você tenha duas premissas, P → Q e P. O que lhe permite concluir Q? A primeira
+          afirma que se P, então Q. A segunda afirma P. Para justificar Q por eliminação do condicional,
+          cite as duas.
+        </p>
+        <ol>
+          <li>
+            Na tela inicial, escolha <b>Insira seu argumento</b>. Em <b>Premissas</b>, digite{' '}
+            <kbd>p*iq</kbd>, pressione Enter e digite <kbd>p</kbd>. Em <b>Conclusão</b>, digite{' '}
+            <kbd>q</kbd>. Mantenha as regras disponíveis e clique em <b>Começar</b>.
+          </li>
+          <li>
+            As premissas já estão nas linhas 1 e 2. Na linha 3, escreva <b>Q</b>.
+          </li>
+          <li>
+            Na mesma linha, escolha <b>Regra › Elim › →</b>.
+          </li>
+          <li>
+            Clique nos números <b>1</b> e <b>2</b> para citar as duas premissas.
+          </li>
+          <li>
+            Use <b>Verificar passo</b> para conferir a aplicação da regra. Depois, <b>Verificar prova</b>{' '}
+            para conferir a demonstração inteira.
+          </li>
+        </ol>
+        <p>
+          E se a segunda premissa fosse Q? De P → Q e Q você não poderia concluir P por essa regra. Teria
+          o consequente do condicional. Para usar a eliminação do condicional, você precisa do
+          antecedente.
+        </p>
+      </details>
+      <details>
+        <summary>Como escrever e corrigir uma linha?</summary>
+        <p>
+          Clique na <b>fórmula</b> para editá-la e no <b>número</b> de uma linha anterior para citá-la.
+          Clique de novo no número para retirar a citação. Use a <b>margem à esquerda do número</b> ou ↑
+          e ↓ para mudar de linha sem citar. A linha azul continua em foco mesmo sem o cursor na fórmula.
+          Os comandos de edição atuam nessa linha. Uma faixa branca separa citações vizinhas em verde.
+          Cada subprova citada forma uma seleção contínua.
+        </p>
+        <p>
+          Digite <kbd>p12</kbd> para P₁₂. A barra oferece as letras do argumento. Você pode digitar
+          outras letras, usar os botões ou combinar os dois meios. Parênteses, colchetes e chaves servem
+          para agrupar. Se misturar conectivos binários, indique o agrupamento.
+        </p>
+        <p>
+          Use <kbd>*n</kbd> ¬, <kbd>*e</kbd> ∧, <kbd>*o</kbd> ∨, <kbd>*i</kbd> →, <kbd>*b</kbd> ↔ e{' '}
+          <kbd>*a</kbd> ⊥. Também pode digitar <kbd>-&gt;</kbd> e <kbd>&lt;-&gt;</kbd>. Veja as demais
+          teclas em <b>Atalhos</b>.
+        </p>
+        <p>
+          Em <b>Regra</b>, escolha Intro ou Elim e depois o símbolo. Reit aparece diretamente. O × retira
+          a regra. Para apagar a linha use <b>Excluir passo</b>. Na hipótese, <b>Excluir subprova</b>{' '}
+          retira o bloco inteiro. Use <b>Editar › Desfazer</b> para recuperar uma alteração.
+        </p>
+        <p>
+          Pressione <kbd>Esc</kbd> ou clique no fundo da prova para alternar entre edição e visualização.
+          Em uma tela estreita, role a prova horizontalmente para ver as justificações.
+        </p>
+      </details>
+      <details>
+        <summary>Quando usar uma subprova?</summary>
+        <p>
+          Para demonstrar P → Q, use <b>Nova subprova</b> e escreva P como hipótese. Ao obter Q, use{' '}
+          <b>Encerrar subprova</b>. Se já houver um passo externo depois do bloco, passar a ele também
+          encerra a subprova.
+        </p>
+        <p>
+          Na linha externa escreva P → Q e escolha <b>Regra › Intro › →</b>. Clique no número de qualquer
+          linha do bloco. Confira se apareceu o intervalo inteiro. É a passagem da hipótese ao resultado
+          que justifica o condicional.
+        </p>
+      </details>
+      <details>
+        <summary>O que o editor pode preencher?</summary>
+        <p>
+          Confira o modo de preenchimento nas condições da atividade. Em <b>Ao verificar</b>, deixe a
+          fórmula em branco, escolha a regra, cite os suportes e verifique o passo. Em <b>Imediato</b>,
+          observe a sugestão de ∧ Intro. Pode citar mais linhas antes de aceitá-la. Em{' '}
+          <b>Desabilitado</b>, escreva a fórmula.
+        </p>
+        <p>
+          Em ∧ Intro, uma linha A pode fornecer A ∧ A. Duas ou mais linhas fornecem suas fórmulas
+          inteiras na ordem dos cliques. Em ∧ Elim, quando houver destaque, clique no componente que
+          deseja extrair. Em ∨ Intro e ⊥ Elim, escreva a conclusão desejada.
+        </p>
+      </details>
+      <details>
+        <summary>Como saber se terminei?</summary>
+        <p>
+          Use <b>Verificar prova</b>. <b>Demonstrada</b> indica que você obteve a conclusão no nível
+          principal. Ainda pode haver uma linha incorreta, uma subprova aberta ou passos sobrando depois
+          da demonstração.
+        </p>
+        <p>
+          Se aparecer <b>Exercício em aberto</b>, clique em <b>Revisar</b>. Com <b>Prova verificada</b>,
+          você terminou. Pode conservar passos intermediários dispensáveis.
+        </p>
+        <p>
+          Para a meta A ∧ B ∧ C, valem também (A ∧ B) ∧ C e A ∧ (B ∧ C), com a mesma ordem e repetições.
+          Ao aplicar uma regra, respeite o agrupamento escrito.
+        </p>
+      </details>
+      <details>
+        <summary>Como guardar, retomar ou imprimir?</summary>
+        <p>
+          Use <b>Salvar</b>, mesmo com a prova incompleta. O editor não salva automaticamente. Se houver
+          download, confira o arquivo antes de confirmar. Guarde o <b>.json</b> para continuar com{' '}
+          <b>Abrir prova</b> ou <b>Arquivo › Abrir prova…</b>. Verifique a prova novamente ao reabri-la.
+        </p>
+        <p>
+          Para imprimir uma cópia de leitura, escolha <b>Arquivo › Exportar PDF…</b>. Em um argumento
+          próprio, o título impresso vem do nome escolhido para o PDF.
+        </p>
+      </details>
+      <details>
+        <summary>Como comparar as provas da lei de Peirce?</summary>
+        <p>
+          Na tela inicial, escolha <b>Ver exemplo de prova</b>. Durante uma atividade, use{' '}
+          <b>Prova › Exemplo de prova</b>. Compare os casos ¬A e A nas linhas 1–8 e 9–12. Por que basta
+          agora demonstrar A ∨ ¬A?
+        </p>
+        <p>
+          Observe o bloco 13–19. No LPL, usam-se ¬ Intro e ¬ Elim. No <SystemName profile={PT} />, PI
+          permite obter o terceiro excluído diretamente. Troque o sistema antes de editar para comparar
+          as duas demonstrações.
+        </p>
+      </details>
       {insertion && (
         <>
           <h3>De trás para a frente</h3>
@@ -228,25 +315,31 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           </p>
         </>
       )}
-      <h3>Guardar ou imprimir</h3>
+
+      <h3>Consulta de regras</h3>
+      <div className="problem-mode">
+        {([LPL, PT] as const).map((s) => (
+          <button key={s} aria-pressed={system === s} onClick={() => choose(s)}>
+            <SystemName profile={s} />
+          </button>
+        ))}
+      </div>
       <p>
-        Use <b>Arquivo › Exportar PDF…</b> para obter uma cópia para impressão. O PDF mostra as linhas e
-        justificações, inclusive quando a prova está incompleta. Num argumento próprio, o nome escolhido
-        para o PDF aparece no alto da folha, sem a extensão. Guarde também o JSON para continuar a
-        editar.
+        Esta escolha muda apenas a consulta. A atividade pode restringir as regras disponíveis. Reit está
+        sempre disponível.
       </p>
       <p>
-        Use <b>Salvar</b> para escolher o nome e, quando o navegador permitir, a pasta. A cada novo
-        salvamento, o editor pede ao navegador que abra a última pasta usada para salvar. Se o editor
-        oferecer o download, confira o arquivo antes de confirmar. Em <b>Arquivo › Abrir prova</b>,
-        selecione o JSON para retomar seu trabalho. Passos incompletos também são preservados.
+        {system === PT
+          ? 'I e E abreviam Intro e Elim. Em →E, o condicional aparece primeiro. Em ∧I, as linhas aparecem na ordem do primeiro uso quando ela é determinada.'
+          : 'As referências aparecem na ordem dos cliques.'}
       </p>
+      <Rules system={system} />
       <details className="licenses">
         <summary>Créditos e licenças de terceiros</summary>
         <pre>{notices}</pre>
       </details>
       <small>
-        Provas 1.1.1 · <SystemName profile={profile} />
+        Provas 1.2.0 · Sistema em uso · <SystemName profile={profile} />
       </small>
     </div>
   )
