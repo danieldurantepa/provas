@@ -1,5 +1,27 @@
 # Versões públicas do Provas
 
+## 1.2.0
+
+- Tela inicial com escolha de exercício, entrada de argumento próprio, abertura de arquivo e demonstração da lei de Peirce.
+- Ajuda com uma primeira prova guiada e exemplos de aplicação das regras nos dois sistemas.
+- Painel de atalhos e botões opcionais para as letras do argumento. A digitação pelo teclado continua livre. As dicas mostram as combinações dos operadores e dos comandos. Letras e parênteses dispensam dicas.
+- Comandos de edição aplicados à linha em foco, mesmo com o cursor fora da fórmula. Uma faixa branca separa as citações adjacentes. Uma subprova citada como um todo permanece com destaque contínuo.
+- No Para Tod*x*s, quando há uma única ordem de primeira utilização das referências em ∧I, ela é exibida na prova, na análise de dependências e no PDF. Por exemplo, com R na linha 1 e L na linha 2, a justificação de R ∧ L aparece como ∧I 1, 2 mesmo que se tenha selecionado 2 antes de 1. Se a ordem for ambígua ou não puder ser determinada, permanece a ordem da seleção.
+
+O cálculo, as regras de inferência e o formato dos arquivos JSON continuam os da 1.1.1. A correção das citações preserva a seleção gravada e o preenchimento de fórmulas. No LPL, as referências continuam na ordem escolhida.
+
+### Limites conhecidos
+
+A versão é proposicional e admite uma conclusão por exercício. Não há gravação automática nem importação de arquivos `.prf`. A inserção automática de suportes continua desativada.
+
+### Identificação do arquivo
+
+O HTML tem 510.598 bytes. No macOS, execute `shasum -a 256 docs/index.html` na raiz do projeto. O SHA-256 esperado é
+
+```text
+31abc4dda8e48cfea961c8f2de700431d55a7ddffb29c7574bbcca62823aa023
+```
+
 ## 1.1.1
 
 Primeira versão destinada ao uso com estudantes. O endereço [danieldurantepa.github.io/provas/](https://danieldurantepa.github.io/provas/) acompanha a versão estável.

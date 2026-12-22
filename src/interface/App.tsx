@@ -1,6 +1,9 @@
 import { useLayoutEffect, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 import {
   TriangleAlert,
+  BookOpen,
+  Keyboard,
+  ArrowRight,
   Eye,
   Pencil,
   ArrowDown,
@@ -68,6 +71,15 @@ import {
 import { ProofTable, inputOf } from './ProofTable'
 import { saveAs, downloadCopy, jsonName, pdfName } from './files'
 import { Dialog, Guide, SystemName } from './Dialog'
+import {
+  ShortcutPanel,
+  SymbolButton,
+  Letters,
+  symbols,
+  editorCommand,
+  keys as hints,
+  useButtonHints,
+} from './Shortcuts'
 
 // D51. Recursos em desenvolvimento ficam fora da compilação de distribuição.
 const insertion = import.meta.env.VITE_SUPORTES === '1'
@@ -122,6 +134,7 @@ type Frame = { proof: Proof; focusID: string; checked: string[]; all: boolean; r
 type Modal =
   | 'new'
   | 'help'
+  | 'keys'
   | 'system'
   | 'pdf'
   | 'remove'
@@ -138,7 +151,6 @@ const modes: Record<Mode, string> = {
   instant: 'Imediato',
   manual: 'Desabilitado',
 }
-const symbols = ['¬', '∧', '∨', '→', '↔', '⊥', '(', ')', '[', ']', '{', '}']
 const startFrame = (proof: Proof): Frame => ({
   proof,
   focusID: indexProof(proof).rows.find((r) => r.line.kind === 'step')?.line.id || proof.items[0].id,
@@ -175,30 +187,523 @@ function Menu({ label, children, cls = '' }: { label: ReactNode; children: React
     </details>
   )
 }
+function NewExercise({
+  profile,
+  proof: p,
+  fromFile = false,
+  dirty = false,
+  initialOwn = false,
+  closeDialog,
+  replace,
+}: {
+  profile: Profile
+  proof?: Proof
+  fromFile?: boolean
+  dirty?: boolean
+  initialOwn?: boolean
+  closeDialog: () => void
+  replace: (next: Proof, filename?: string, locked?: boolean) => void
+}) {
+  // Abertura e troca de exercício usam o mesmo formulário. Nunca copiar
+  // as condições de uma prova recebida para um formulário editável.
+  const template = !fromFile && p?.version === 2 ? p : null
+  const [draftSystem, setDraftSystem] = useState(profile)
+  const logicalRules = rulesFor(draftSystem).filter((r) => r !== 'Reit')
+  const [pick, setPick] = useState<Exercise>(p?.version === 1 ? p.exercise : 'A')
+  const [own, setOwn] = useState(initialOwn || fromFile || !!template)
+  const [premises, setPremises] = useState(template?.premises.join('\n') ?? '')
+  const [goal, setGoal] = useState(template?.goal ?? '')
+  const [permitted, setPermitted] = useState<Rule[]>(() =>
+    (template ? indexProof(template).allowed : rulesFor(profile)).filter((r) => r !== 'Reit'),
+  )
+  const [inputError, setInputError] = useState('')
+  const authorField = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+  const [mode, setMode] = useState<Mode>(fromFile ? 'check' : (p?.help ?? 'check'))
+  const [openIntro, setOpenIntro] = useState(() => !!p && !fromFile && indexProof(p).canOpen)
+  const enabled = !own || (permitted.includes('∧ Intro') && permitted.includes('∧ Elim'))
+  const [allow, setAllow] = useState(insertion && (fromFile || (p?.supports ?? true)))
+  function showExercise(ex: Exercise) {
+    document.getElementById('exercise-' + ex)?.scrollIntoView({ block: 'start' })
+  }
+  useEffect(() => {
+    if (!own) showExercise(pick)
+  }, [own])
+  // O mesmo exercício do catálogo, se veio de arquivo, só pode ser reiniciado.
+  const sameFile = fromFile && !own && p?.version === 1 && p.exercise === pick
+  function begin() {
+    if (sameFile) return replace(restart(p), '', true)
+    try {
+      const next = own
+        ? custom(
+            premises.split(/\r?\n/).filter((x) => x.trim()),
+            goal,
+            mode,
+            allow,
+            permitted,
+            draftSystem,
+          )
+        : create(pick, mode, allow, draftSystem)
+      if (openIntro && enabled) next.mode = 'open-and-intro'
+      replace(next)
+    } catch (e) {
+      setInputError(msg(e))
+    }
+  }
+  const authorCaret = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const el = authorField.current
+    const pos = authorCaret.current
+    authorCaret.current = null
+    if (pos !== null && el && document.activeElement === el) el.setSelectionRange(pos, pos)
+  })
+  function writeAuthor(field: HTMLTextAreaElement | HTMLInputElement) {
+    authorField.current = field
+    const old = field.id === 'premises' ? premises : goal
+    const { text: next, caret } = editInput(field.value, field.selectionStart ?? field.value.length, old)
+    if (old === next && field.value !== next) {
+      field.value = next
+      field.setSelectionRange(caret, caret)
+      return
+    }
+    authorCaret.current = field.value === next ? null : caret
+    if (field.id === 'premises') setPremises(next)
+    else setGoal(next)
+  }
+  function insertSymbol(symbol: string) {
+    const field = authorField.current ?? document.querySelector<HTMLTextAreaElement>('#premises')
+    if (!field) return
+    const i = field.selectionStart ?? field.value.length
+    const { text: next, caret } = insertAt(field.value, i, field.selectionEnd ?? i, symbol)
+    if (field.id === 'premises') setPremises(next)
+    else setGoal(next)
+    setInputError('')
+    field.focus()
+    requestAnimationFrame(() => field.setSelectionRange(caret, caret))
+  }
+  const dirtyWarning = dirty ? (
+    <p className="warning">Há alterações sem salvar. Você poderá salvar a prova antes de trocá-la.</p>
+  ) : null
+  return (
+    <Dialog title="Escolher exercício" close={closeDialog}>
+      <div className="problem-mode">
+        <button aria-pressed={!own} onClick={() => setOwn(false)}>
+          Catálogo · 24
+        </button>
+        <button
+          aria-pressed={own}
+          onClick={() => {
+            setOwn(true)
+            authorField.current = null
+          }}
+        >
+          Insira seu argumento
+        </button>
+      </div>
+      {own ? (
+        <section className="author" onChange={() => setInputError('')}>
+          <div className="author-symbols">
+            {symbols.map((s) => (
+              <SymbolButton key={s} symbol={s} insert={insertSymbol} />
+            ))}
+          </div>
+          <label htmlFor="premises">
+            Premissas <small>Uma por linha. Deixe em branco para um teorema.</small>
+          </label>
+          <textarea
+            id="premises"
+            rows={3}
+            value={premises}
+            className="math"
+            spellCheck={false}
+            onFocus={(e) => (authorField.current = e.currentTarget)}
+            onChange={(e) => writeAuthor(e.currentTarget)}
+          />
+          <label htmlFor="goal">Conclusão</label>
+          <input
+            id="goal"
+            className="math"
+            value={goal}
+            spellCheck={false}
+            onFocus={(e) => (authorField.current = e.currentTarget)}
+            onChange={(e) => writeAuthor(e.currentTarget)}
+          />
+          <details>
+            <summary>
+              Regras lógicas · {permitted.length} de {logicalRules.length} <ChevronDown size={14} />
+            </summary>
+            <div className="rule-list">
+              {logicalRules.map((rule) => (
+                <label key={rule}>
+                  <input
+                    type="checkbox"
+                    checked={permitted.includes(rule)}
+                    onChange={(e) =>
+                      setPermitted(
+                        logicalRules.filter((x) =>
+                          x === rule ? e.target.checked : permitted.includes(x),
+                        ),
+                      )
+                    }
+                  />
+                  {rule}
+                </label>
+              ))}
+            </div>
+            <button onClick={() => setPermitted([...logicalRules])}>Todas</button>
+            <button onClick={() => setPermitted([])}>Nenhuma</button>
+          </details>
+          <small>Reit está sempre disponível, mesmo sem regras lógicas selecionadas.</small>
+          {inputError && (
+            <p role="alert" className="warning">
+              {inputError}
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+          <div className="jump">
+            <button onClick={() => showExercise('A')}>01–12 · Condicional</button>
+            <button onClick={() => showExercise('M')}>13–18 · Conjunção</button>
+            <button onClick={() => showExercise('S')}>19–24 · Outras regras</button>
+          </div>
+          <div className="choices">
+            {exerciseIDs.map((ex) => (
+              <button
+                id={'exercise-' + ex}
+                key={ex}
+                aria-pressed={pick === ex}
+                onClick={() => setPick(ex)}
+              >
+                <b>{exercises[ex].name}</b>
+                <span className={'argument math' + (exercises[ex].premises.length ? '' : ' theorem')}>
+                  {exercises[ex].premises.map((text, i) => (
+                    <span key={i} className="given">
+                      {text}
+                    </span>
+                  ))}
+                  <span className="therefore">
+                    {ex === 'L'
+                      ? exercises.L.goal.split(/ (?=→ \()/).map((part, i) => (
+                          <span key={i}>
+                            {i > 0 && ' '}
+                            <span className="term">{part}</span>
+                          </span>
+                        ))
+                      : exercises[ex].goal}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {sameFile ? (
+        <p className="file-conditions">
+          <LockKeyhole size={15} /> Condições do arquivo bloqueadas. Recomeçar preserva as regras e as
+          ajudas.
+        </p>
+      ) : (
+        <>
+          <label className="setting">
+            Sistema
+            <Systems
+              label="Sistema do novo exercício"
+              value={draftSystem}
+              select={(to) => {
+                setPermitted(permitted.map((r) => corresponding(r, to)))
+                setDraftSystem(to)
+              }}
+            />
+          </label>
+          <label
+            className="setting"
+            title={
+              enabled
+                ? 'Manter juntos todos os componentes de cada grupo aberto, na ordem original.'
+                : 'Requer ∧ Intro e ∧ Elim.'
+            }
+          >
+            <input
+              type="checkbox"
+              checked={openIntro && enabled}
+              disabled={!enabled}
+              onChange={(e) => setOpenIntro(e.target.checked)}
+            />
+            Permitir abrir conjunções em ∧ Intro
+          </label>
+          <label className="setting">
+            Preenchimento de conclusões
+            <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+              {Object.entries(modes).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          {insertion && (
+            <label className="setting">
+              <input type="checkbox" checked={allow} onChange={(e) => setAllow(e.target.checked)} />{' '}
+              Habilitar Inserir suportes em → Intro e ∧ Intro
+            </label>
+          )}
+        </>
+      )}
+      {dirtyWarning}
+      <div className="actions">
+        <button onClick={closeDialog}>Cancelar</button>
+        <button className="primary" onClick={begin}>
+          {sameFile ? 'Recomeçar' : 'Começar'}
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+type Attempt = { proof: Proof; name: string; locked: boolean }
+function frameFor({ proof, name, locked }: Attempt) {
+  const initial = startFrame(proof)
+  if (!locked && name === exampleName) {
+    const rows = indexProof(proof).rows
+    initial.focusID = rows[0].line.id
+    initial.checked = rows.map((r) => r.line.id)
+    initial.all = true
+  }
+  initial.reopened = locked && !!name
+  return initial
+}
+const savedText = (proof: Proof, name: string) => (proof.version === 2 && !name ? '' : saveText(proof))
+function ProofFile({
+  file,
+  open,
+  fail,
+}: {
+  file: React.RefObject<HTMLInputElement | null>
+  open: (proof: Proof, name: string, locked: boolean) => void
+  fail: (message: string) => void
+}) {
+  return (
+    <input
+      type="file"
+      hidden
+      ref={file}
+      accept=".json,application/json"
+      onChange={async (e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        try {
+          if (f.size > 5000000) throw Error('O arquivo é maior que 5 MB.')
+          open(readProof(await f.text()), f.name, true)
+        } catch (error) {
+          fail('Não foi possível abrir. ' + msg(error))
+        }
+      }}
+    />
+  )
+}
+function ReferenceButtons({ show }: { show: (which: 'keys' | 'help') => void }) {
+  return (
+    <div className="references">
+      <button className="shortcuts" onClick={() => show('keys')}>
+        <Keyboard />
+        Atalhos
+      </button>
+      <button className="help" onClick={() => show('help')}>
+        <CircleHelp />
+        Ajuda
+      </button>
+    </div>
+  )
+}
+function ReferenceDialog({
+  modal,
+  close,
+  profile,
+}: {
+  modal: Modal | null
+  close: () => void
+  profile: Profile
+}) {
+  if (modal === 'keys')
+    return (
+      <Dialog title="Atalhos" close={close}>
+        <ShortcutPanel />
+      </Dialog>
+    )
+  if (modal === 'help')
+    return (
+      <Dialog title="Como usar o Provas" close={close}>
+        <Guide profile={profile} insertion={insertion} />
+      </Dialog>
+    )
+  return null
+}
+
 export function App() {
-  const [frame, setFrame] = useState(() => startFrame(create('A', 'check', insertion)))
+  useButtonHints()
+  const [initial, launch] = useState<Attempt | null>(null)
+  return initial ? <Editor initial={initial} /> : <Home launch={launch} />
+}
+function Home({ launch }: { launch: (initial: Attempt) => void }) {
+  const [profile, setProfile] = useState<Profile>(LPL)
+  const [modal, dialog] = useState<Modal | null>(null)
+  const [own, setOwn] = useState(false)
+  const [warning, warn] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const close = () => dialog(null)
+  const replace = (proof: Proof, name = '', locked = false) => launch({ proof, name, locked })
+  function choose(custom: boolean) {
+    warn('')
+    setOwn(custom)
+    dialog('new')
+  }
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (modal || e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey)) return
+      if (e.key.toLowerCase() === 's') e.preventDefault()
+      if (e.key.toLowerCase() === 'o') {
+        e.preventDefault()
+        if (!e.repeat) file.current?.click()
+      }
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
+  }, [modal])
+  return (
+    <main className="home">
+      <nav className="top">
+        <div className="brand">
+          <Emblem />
+          <strong>Provas</strong>
+        </div>
+        <div className="profile">
+          <label>
+            Sistema <Systems value={profile} select={setProfile} label="Sistema" />
+          </label>
+        </div>
+        <button className="save" data-key={hints.save} disabled>
+          <Save />
+          Salvar
+        </button>
+        <ProofFile file={file} open={replace} fail={warn} />
+      </nav>
+      <div className="toolbar" aria-label="Comandos de prova">
+        <div className="group undo">
+          <button disabled data-key={hints.undo} aria-label="Desfazer">
+            <Undo2 />
+          </button>
+          <button disabled data-key={hints.redo} aria-label="Refazer">
+            <Redo2 />
+          </button>
+        </div>
+        <div className="group commands">
+          <button disabled data-key={hints.after}>
+            <Plus />
+            Novo passo
+          </button>
+          <button disabled data-key={hints.start}>
+            <Emblem />
+            Nova subprova
+          </button>
+          <button disabled data-key={hints.close}>
+            <CornerDownLeft />
+            Encerrar subprova
+          </button>
+          <button disabled data-key={hints.remove}>
+            <Trash2 />
+            Excluir passo
+          </button>
+        </div>
+        <div className="group verify">
+          <button disabled data-key={hints.check}>
+            <Check />
+            Verificar passo
+          </button>
+          <button disabled data-key={hints.whole}>
+            <CheckCheck />
+            Verificar prova
+          </button>
+        </div>
+      </div>
+      <div className="welcome">
+        <section>
+          <div className="welcome-title">
+            <Emblem />
+            <span>Dedução natural</span>
+          </div>
+          <h1>Como quer começar?</h1>
+          <div className="paths">
+            <button aria-label="Escolher exercício" onClick={() => choose(false)}>
+              <BookOpen />
+              <span>
+                Escolher exercício<small>24 argumentos para praticar</small>
+              </span>
+              <ArrowRight />
+            </button>
+            <button aria-label="Insira seu argumento" onClick={() => choose(true)}>
+              <FilePlus2 />
+              <span>
+                Insira seu argumento<small>Defina as premissas e a conclusão</small>
+              </span>
+              <ArrowRight />
+            </button>
+            <button aria-label="Abrir prova" data-key={hints.open} onClick={() => file.current?.click()}>
+              <FolderOpen />
+              <span>
+                Abrir prova<small>Retome um arquivo .json</small>
+              </span>
+              <ArrowRight />
+            </button>
+          </div>
+          <button className="example" onClick={() => replace(peirce(profile), exampleName)}>
+            <ListTree />
+            Ver exemplo de prova
+          </button>
+          {warning && (
+            <p className="warning" role="alert">
+              {warning}
+            </p>
+          )}
+        </section>
+      </div>
+      <footer>
+        <small>1.2.0</small>
+        <ReferenceButtons show={dialog} />
+      </footer>
+      {modal === 'new' && (
+        <NewExercise profile={profile} initialOwn={own} closeDialog={close} replace={replace} />
+      )}
+      <ReferenceDialog modal={modal} close={close} profile={profile} />
+    </main>
+  )
+}
+function Editor({ initial }: { initial: Attempt }) {
+  const [frame, setFrame] = useState(() => frameFor(initial))
   const { proof: p, checked, focusID, all } = frame
   const report = useMemo(() => verify(p), [p]),
     { book, finished, winner, groups, extra, open, results } = report
   const current = book.byID.get(focusID) ?? book.rows.at(-1)!
   const active = current.line
-  const [sourceTitle, setSourceTitle] = useState('')
+  const [sourceTitle, setSourceTitle] = useState(initial.name.replace(/\.json$/i, ''))
   const problem = statement(p)
   const title = (p.version === 2 && sourceTitle) || problem.name
-  const [draftSystem, setDraftSystem] = useState<Profile>(LPL)
-  const logicalRules = rulesFor(draftSystem).filter((r) => r !== 'Reit')
   const [pendingSwitch, setPendingSwitch] = useState<ReturnType<typeof switchSystem> | null>(null)
   const undo = useRef<Frame[]>([]),
     redo = useRef<Frame[]>([])
-  const saved = useRef(saveText(p)),
+  const saved = useRef(savedText(initial.proof, initial.name)),
     dirty = saveText(p) !== saved.current
   // D39. A visualização não altera o histórico, o JSON nem a seleção lógica.
+  // O foco que um clique deixa num botão não é uma escolha do botão por Tab.
+  const clickedControl = useRef<Element | null>(null)
   const [reading, setReading] = useState(false)
-  const [focusRequest, requestFocus] = useState<{ id: string; caret?: number } | null>(null)
+  const [focusRequest, requestFocus] = useState<{ id: string; caret?: number } | null>({
+    id: frame.focusID,
+  })
   const [writing, setWriting] = useState(false)
   const [name, setName] = useState('')
   const [afterCopy, setAfterCopy] = useState(false)
-  const documentName = useRef('')
+  const documentName = useRef(initial.name)
   const [denial, setDenial] = useState('')
   const blocked = (message: string) => {
     say('')
@@ -209,19 +714,8 @@ export function App() {
   const [modal, dialog] = useState<Modal | null>(null)
   // A origem da tentativa sobrevive a editar, salvar, desfazer e recomeçar.
   // A indicação A verificar vale só até a primeira conferência.
-  const [fromFile, setFromFile] = useState(false)
-  const [pick, setPick] = useState<Exercise>('A')
-  const [own, setOwn] = useState(false)
-  const [premises, setPremises] = useState('')
-  const [goal, setGoal] = useState('')
-  const [permitted, setPermitted] = useState<Rule[]>([...logicalRules])
-  const [inputError, setInputError] = useState('')
-  const authorField = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
-  const [mode, setMode] = useState<Mode>('check')
-  const [openIntro, setOpenIntro] = useState(false)
-  const enabled = !own || (permitted.includes('∧ Intro') && permitted.includes('∧ Elim'))
-  const [allow, setAllow] = useState(insertion)
-  const incoming = useRef<{ proof: Proof; name: string; locked: boolean } | null>(null)
+  const [fromFile, setFromFile] = useState(initial.locked)
+  const incoming = useRef<Attempt | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const lastEdit = useRef({ id: '', time: 0 })
   const firstBad = book.rows.find((r) => results.get(r.line.id)?.state !== 'ok')
@@ -384,82 +878,10 @@ export function App() {
     else change(remove)
   }
   const newStep = (before = false) => change((p, _, r) => insert(p, r, before))
-  function openNew() {
-    // Um arquivo do professor nunca serve de formulário editável.
-    const template = !fromFile && p.version === 2 ? p : null
-    setOwn(fromFile || !!template)
-    setPick(p.version === 1 ? p.exercise : 'A')
-    setPremises(template ? template.premises.join('\n') : '')
-    setGoal(template?.goal ?? '')
-    setDraftSystem(p.profile)
-    setPermitted((template ? book.allowed : rulesFor(p.profile)).filter((rule) => rule !== 'Reit'))
-    setInputError('')
-    authorField.current = null
-    setMode(fromFile ? 'check' : p.help)
-    setOpenIntro(!fromFile && book.canOpen)
-    setAllow(insertion && (fromFile || p.supports))
-    dialog('new')
-  }
-  function showExercise(ex: Exercise) {
-    document.getElementById('exercise-' + ex)?.scrollIntoView({ block: 'start' })
-  }
-  useEffect(() => {
-    if (modal === 'new' && !own) showExercise(pick)
-  }, [modal, own])
-  // O mesmo exercício do catálogo, se veio de arquivo, só pode ser reiniciado.
-  const sameFile = fromFile && !own && p.version === 1 && p.exercise === pick
-  function begin() {
-    if (sameFile) return replace(restart(p), '', true)
-    try {
-      const next = own
-        ? custom(
-            premises.split(/\r?\n/).filter((x) => x.trim()),
-            goal,
-            mode,
-            allow,
-            permitted,
-            draftSystem,
-          )
-        : create(pick, mode, allow, draftSystem)
-      if (openIntro && enabled) next.mode = 'open-and-intro'
-      replace(next)
-    } catch (e) {
-      setInputError(msg(e))
-    }
-  }
-  const authorCaret = useRef<number | null>(null)
-  useLayoutEffect(() => {
-    const el = authorField.current
-    const pos = authorCaret.current
-    authorCaret.current = null
-    if (pos !== null && el && document.activeElement === el) el.setSelectionRange(pos, pos)
-  })
-  function writeAuthor(field: HTMLTextAreaElement | HTMLInputElement) {
-    authorField.current = field
-    const old = field.id === 'premises' ? premises : goal
-    const { text: next, caret } = editInput(field.value, field.selectionStart ?? field.value.length, old)
-    if (old === next && field.value !== next) {
-      field.value = next
-      field.setSelectionRange(caret, caret)
-      return
-    }
-    authorCaret.current = field.value === next ? null : caret
-    if (field.id === 'premises') setPremises(next)
-    else setGoal(next)
-  }
-  function insertSymbol(symbol: string) {
-    const field = authorField.current ?? document.querySelector<HTMLTextAreaElement>('#premises')
-    if (!field) return
-    const i = field.selectionStart ?? field.value.length
-    const { text: next, caret } = insertAt(field.value, i, field.selectionEnd ?? i, symbol)
-    if (field.id === 'premises') setPremises(next)
-    else setGoal(next)
-    setInputError('')
-    field.focus()
-    requestAnimationFrame(() => field.setSelectionRange(caret, caret))
-  }
+  const openSubproof = () => change((p, _, r) => start(p, r))
+  const closeSubproof = () => change((_, b, r) => close(b, r))
+  const openNew = () => dialog('new')
   function load(next: Proof, filename: string, locked: boolean) {
-    const isExample = !locked && filename === exampleName
     setSourceTitle(filename ? filename.replace(/\.json$/i, '') : locked ? sourceTitle : '')
     setFromFile(locked)
     setDenial('')
@@ -467,18 +889,12 @@ export function App() {
     incoming.current = null
     setReading(false)
     setWaiting(null)
-    const initial = startFrame(next)
-    saved.current = next.version === 2 && !filename ? '' : saveText(next)
+    const initial = frameFor({ proof: next, name: filename, locked })
+    saved.current = savedText(next, filename)
     undo.current = []
     redo.current = []
     lastEdit.current.id = ''
-    if (isExample) {
-      const rows = indexProof(next).rows
-      initial.focusID = rows[0].line.id
-      initial.checked = rows.map((r) => r.line.id)
-      initial.all = true
-    }
-    setFrame({ ...initial, reopened: !!filename && !isExample })
+    setFrame(initial)
     dialog(null)
     say('')
     stepTo(initial.focusID)
@@ -515,14 +931,6 @@ export function App() {
     if (!dirty) return load(next, filename, locked)
     incoming.current = { proof: next, name: filename, locked }
     dialog('replace')
-  }
-  async function fromDisk(f: File) {
-    try {
-      if (f.size > 5000000) throw Error('O arquivo é maior que 5 MB.')
-      replace(readProof(await f.text()), f.name)
-    } catch (e) {
-      blocked('Não foi possível abrir. ' + msg(e))
-    }
   }
   function pdfFor(filename: string) {
     const ownArgument = p.version === 2 && (fromFile || sourceTitle !== exampleName)
@@ -649,15 +1057,58 @@ export function App() {
         e.returnValue = true
       }
     }
-    const outside = (e: PointerEvent) =>
+    const outside = (e: PointerEvent) => {
+      clickedControl.current = e.target instanceof Element ? e.target.closest('button, summary') : null
       document.querySelectorAll<HTMLDetailsElement>('details.menu[open]').forEach((d) => {
         if (!d.contains(e.target as Node)) d.open = false
       })
+    }
     const keys = (e: KeyboardEvent) => {
-      if (modal || writing || e.defaultPrevented || e.isComposing) return
-      const native =
-        e.target instanceof Element && e.target.closest('select, input, [contenteditable=true]')
-      const menuOpen = document.querySelector('details.menu[open]')
+      if (e.key === 'Tab') clickedControl.current = null
+      if (modal || writing || e.defaultPrevented || e.isComposing || e.keyCode === 229) return
+      const target = e.target instanceof Element ? e.target : null
+      const native = target?.closest('select, input, textarea:not(.formula), [contenteditable=true]')
+      const menuOpen = document.querySelector('details.menu[open], .rule-popup')
+      // D57. O destino é a linha em foco, mesmo sem cursor na fórmula.
+      // Enter ainda ativa um controle alcançado pelo teclado.
+      if (!reading && !native && !menuOpen) {
+        const command = editorCommand(e)
+        const control = target?.closest('button, summary')
+        if (
+          command === 'after' &&
+          control &&
+          (control !== clickedControl.current || control.closest('.rule-box'))
+        )
+          return
+        if (command) {
+          e.preventDefault()
+          if (e.repeat) return
+          switch (command) {
+            case 'after':
+              newStep()
+              break
+            case 'before':
+              if (active.kind === 'step') newStep(true)
+              break
+            case 'check':
+              check(false)
+              break
+            case 'whole':
+              check(true)
+              break
+            case 'start':
+              openSubproof()
+              break
+            case 'close':
+              if (enclosing?.block.open) closeSubproof()
+              break
+            case 'remove':
+              askRemove()
+              break
+          }
+          return
+        }
+      }
       if (!native && !menuOpen && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault()
@@ -753,15 +1204,17 @@ export function App() {
           ? 'Esta premissa é fixa. Selecione um passo para trabalhar.'
           : scopeMessage + ' Selecione suportes pelos números das linhas anteriores.')
   const deleteButton = (
-    <button onClick={askRemove} disabled={reading || !canDelete} className="danger">
+    <button
+      data-key={hints.remove}
+      onClick={askRemove}
+      disabled={reading || !canDelete}
+      className="danger"
+    >
       <Trash2 />
       {active.kind === 'hyp' ? 'Excluir subprova' : 'Excluir passo'}
     </button>
   )
   const closeDialog = () => dialog(null)
-  const dirtyWarning = dirty ? (
-    <p className="warning">Há alterações sem salvar. Você poderá salvar a prova antes de trocá-la.</p>
-  ) : null
   return (
     <main
       onBlurCapture={(e) => {
@@ -788,11 +1241,11 @@ export function App() {
             <FilePlus2 />
             Novo exercício…
           </button>
-          <button onClick={() => file.current?.click()}>
+          <button data-key={hints.open} onClick={() => file.current?.click()}>
             <FolderOpen />
             Abrir prova…
           </button>
-          <button onClick={() => void save()}>
+          <button data-key={hints.save} onClick={() => void save()}>
             <Save />
             Salvar prova…
           </button>
@@ -806,26 +1259,38 @@ export function App() {
           </button>
         </Menu>
         <Menu label="Editar">
-          <button onClick={() => history(true)} disabled={reading || !undo.current.length}>
+          <button
+            data-key={hints.undo}
+            onClick={() => history(true)}
+            disabled={reading || !undo.current.length}
+          >
             <Undo2 />
             Desfazer
           </button>
-          <button onClick={() => history(false)} disabled={reading || !redo.current.length}>
+          <button
+            data-key={hints.redo}
+            onClick={() => history(false)}
+            disabled={reading || !redo.current.length}
+          >
             <Redo2 />
             Refazer
           </button>
-          <button onClick={() => newStep(true)} disabled={reading || active.kind !== 'step'}>
+          <button
+            data-key={hints.before}
+            onClick={() => newStep(true)}
+            disabled={reading || active.kind !== 'step'}
+          >
             <ArrowUp />
             Inserir antes
           </button>
-          <button disabled={reading} onClick={() => newStep()}>
+          <button disabled={reading} data-key={hints.after} onClick={() => newStep()}>
             <ArrowDown />
             Inserir depois
           </button>
           {deleteButton}
         </Menu>
         <Menu label="Prova">
-          <button onClick={() => (reading ? resume() : read())}>
+          <button data-key={hints.view} onClick={() => (reading ? resume() : read())}>
             {reading ? <Pencil /> : <Eye />}
             {reading ? 'Voltar à edição' : 'Visualizar prova'}
           </button>
@@ -853,9 +1318,9 @@ export function App() {
         <button
           onClick={fromFile ? () => dialog('info') : openNew}
           className="exercise"
-          title={fromFile ? 'Consultar condições do arquivo' : 'Escolher exercício e ajudas'}
+          aria-description={fromFile ? 'Consultar condições do arquivo' : 'Escolher exercício e ajudas'}
         >
-          <span title={title}>{title}</span>
+          <span>{title}</span>
           {fromFile ? <LockKeyhole size={15} /> : <ChevronDown size={15} />}
         </button>
         <div
@@ -867,38 +1332,31 @@ export function App() {
         </div>
         <button
           className="save"
+          data-key={hints.save}
           onClick={() => void save()}
-          title="Escolher nome e local para salvar a prova"
+          aria-description="Escolher nome e local para salvar a prova"
         >
           <Save size={17} />
           Salvar{dirty && <i />}
         </button>
-        <input
-          type="file"
-          hidden
-          ref={file}
-          accept=".json,application/json"
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f) void fromDisk(f)
-          }}
-        />
+        <ProofFile file={file} open={replace} fail={blocked} />
       </nav>
       <div className="toolbar" inert={reading}>
         <div className="group undo">
           <button
             aria-label="Desfazer"
-            title="Desfazer"
+
             disabled={reading || !undo.current.length}
+            data-key={hints.undo}
             onClick={() => history(true)}
           >
             <Undo2 />
           </button>
           <button
             aria-label="Refazer"
-            title="Refazer"
+
             disabled={reading || !redo.current.length}
+            data-key={hints.redo}
             onClick={() => history(false)}
           >
             <Redo2 />
@@ -906,27 +1364,36 @@ export function App() {
         </div>
         <div className="group commands">
           <div className="split">
-            <button disabled={reading} onClick={() => newStep()}>
+            <button disabled={reading} data-key={hints.after} onClick={() => newStep()}>
               <Plus />
               Novo passo
             </button>
             <Menu label={<span className="a11y">Mais opções de passo</span>}>
-              <button onClick={() => newStep(true)} disabled={reading || active.kind !== 'step'}>
+              <button
+                data-key={hints.before}
+                onClick={() => newStep(true)}
+                disabled={reading || active.kind !== 'step'}
+              >
                 Inserir antes
               </button>
-              <button disabled={reading} onClick={() => newStep()}>
+              <button disabled={reading} data-key={hints.after} onClick={() => newStep()}>
                 Inserir depois
               </button>
-              <button className="danger" onClick={askRemove} disabled={reading || !canDelete}>
+              <button
+                className="danger"
+                data-key={hints.remove}
+                onClick={askRemove}
+                disabled={reading || !canDelete}
+              >
                 Excluir {active.kind === 'hyp' ? 'subprova' : 'passo'}
               </button>
             </Menu>
           </div>
-          <button onClick={() => change((p, _, r) => start(p, r))}>
+          <button data-key={hints.start} onClick={openSubproof}>
             <Emblem />
             Nova subprova
           </button>
-          <button onClick={() => change((_, b, r) => close(b, r))} disabled={!enclosing?.block.open}>
+          <button data-key={hints.close} onClick={closeSubproof} disabled={!enclosing?.block.open}>
             <CornerDownLeft />
             Encerrar subprova
           </button>
@@ -934,7 +1401,7 @@ export function App() {
           {insertion && (
             <button
               disabled={!canSupport}
-              title="Escreva a conclusão e escolha → Intro ou ∧ Intro."
+              aria-description="Escreva a conclusão e escolha → Intro ou ∧ Intro."
               onClick={() =>
                 active.rule === '∧ Intro' ? change(() => {}, active.id, false, true) : change(supports)
               }
@@ -944,11 +1411,11 @@ export function App() {
           )}
         </div>
         <div className="group verify">
-          <button className="outline" onClick={() => check(false)}>
+          <button className="outline" data-key={hints.check} onClick={() => check(false)}>
             <Check />
             Verificar passo
           </button>
-          <button className="primary" onClick={() => check(true)}>
+          <button className="primary" data-key={hints.whole} onClick={() => check(true)}>
             <CheckCheck />
             Verificar prova
           </button>
@@ -957,15 +1424,9 @@ export function App() {
       <div className="palette">
         <div className="symbols" inert={reading}>
           {symbols.map((s) => (
-            <button
-              className={s === '(' ? 'separate' : ''}
-              key={s}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => addText(s)}
-            >
-              {s}
-            </button>
+            <SymbolButton key={s} symbol={s} insert={addText} />
           ))}
+          <Letters statement={[...problem.premises, problem.goal].join('\n')} insert={addText} />
         </div>
         <div className="zoom">
           <span>Zoom da prova</span>
@@ -976,7 +1437,7 @@ export function App() {
           >
             <Minus />
           </button>
-          <button title="Restaurar zoom" onClick={() => setZoom(100)}>
+          <button aria-description="Restaurar zoom" onClick={() => setZoom(100)}>
             {zoom}%
           </button>
           <button
@@ -1005,7 +1466,6 @@ export function App() {
         checked={checked}
         zoom={zoom}
         focus={focus}
-        enter={() => newStep()}
         cite={(r) => change((_, b, t) => selectSupport(b, t, r))}
         write={(r, v) =>
           change(
@@ -1037,7 +1497,7 @@ export function App() {
         <button
           disabled={reading}
           aria-label="Copiar conclusão"
-          title="Copiar para o passo vazio ou para a área de transferência"
+          aria-description="Copiar para o passo vazio ou para a área de transferência"
           onClick={copyGoal}
         >
           <Copy />
@@ -1098,7 +1558,7 @@ export function App() {
           </button>
         )}
         {reading && (
-          <button className="backedit" onClick={() => resume()}>
+          <button data-key={hints.view} className="backedit" onClick={() => resume()}>
             Voltar à edição
           </button>
         )}
@@ -1107,16 +1567,9 @@ export function App() {
             Revisar
           </button>
         )}
-        <button className="help" onClick={() => dialog('help')}>
-          <CircleHelp />
-          Ajuda
-        </button>
+        <ReferenceButtons show={dialog} />
       </footer>
-      {modal === 'help' && (
-        <Dialog title="Como construir a prova" close={closeDialog}>
-          <Guide profile={p.profile} insertion={insertion} />
-        </Dialog>
-      )}
+      <ReferenceDialog modal={modal} close={closeDialog} profile={p.profile} />
       {modal === 'info' && (
         <Dialog title="Condições do exercício" close={closeDialog}>
           <p>
@@ -1180,187 +1633,14 @@ export function App() {
         </Dialog>
       )}
       {modal === 'new' && (
-        <Dialog title="Escolher exercício" close={closeDialog}>
-          <div className="problem-mode">
-            <button aria-pressed={!own} onClick={() => setOwn(false)}>
-              Catálogo · 24
-            </button>
-            <button
-              aria-pressed={own}
-              onClick={() => {
-                setOwn(true)
-                authorField.current = null
-              }}
-            >
-              Argumento próprio
-            </button>
-          </div>
-          {own ? (
-            <section className="author" onChange={() => setInputError('')}>
-              <div className="author-symbols">
-                {symbols.map((s) => (
-                  <button
-                    key={s}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => insertSymbol(s)}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-              <label htmlFor="premises">
-                Premissas <small>Uma por linha. Deixe em branco para um teorema.</small>
-              </label>
-              <textarea
-                id="premises"
-                rows={3}
-                value={premises}
-                className="math"
-                spellCheck={false}
-                onFocus={(e) => (authorField.current = e.currentTarget)}
-                onChange={(e) => writeAuthor(e.currentTarget)}
-              />
-              <label htmlFor="goal">Conclusão</label>
-              <input
-                id="goal"
-                className="math"
-                value={goal}
-                spellCheck={false}
-                onFocus={(e) => (authorField.current = e.currentTarget)}
-                onChange={(e) => writeAuthor(e.currentTarget)}
-              />
-              <details>
-                <summary>
-                  Regras lógicas · {permitted.length} de {logicalRules.length} <ChevronDown size={14} />
-                </summary>
-                <div className="rule-list">
-                  {logicalRules.map((rule) => (
-                    <label key={rule}>
-                      <input
-                        type="checkbox"
-                        checked={permitted.includes(rule)}
-                        onChange={(e) =>
-                          setPermitted(
-                            logicalRules.filter((x) =>
-                              x === rule ? e.target.checked : permitted.includes(x),
-                            ),
-                          )
-                        }
-                      />
-                      {rule}
-                    </label>
-                  ))}
-                </div>
-                <button onClick={() => setPermitted([...logicalRules])}>Todas</button>
-                <button onClick={() => setPermitted([])}>Nenhuma</button>
-              </details>
-              <small>Reit está sempre disponível, mesmo sem regras lógicas selecionadas.</small>
-              {inputError && (
-                <p role="alert" className="warning">
-                  {inputError}
-                </p>
-              )}
-            </section>
-          ) : (
-            <>
-              <div className="jump">
-                <button onClick={() => showExercise('A')}>01–12 · Condicional</button>
-                <button onClick={() => showExercise('M')}>13–18 · Conjunção</button>
-                <button onClick={() => showExercise('S')}>19–24 · Outras regras</button>
-              </div>
-              <div className="choices">
-                {exerciseIDs.map((ex) => (
-                  <button
-                    id={'exercise-' + ex}
-                    key={ex}
-                    aria-pressed={pick === ex}
-                    onClick={() => setPick(ex)}
-                  >
-                    <b>{exercises[ex].name}</b>
-                    <span
-                      className={'argument math' + (exercises[ex].premises.length ? '' : ' theorem')}
-                    >
-                      {exercises[ex].premises.map((text, i) => (
-                        <span key={i} className="given">
-                          {text}
-                        </span>
-                      ))}
-                      <span className="therefore">
-                        {ex === 'L'
-                          ? exercises.L.goal.split(/ (?=→ \()/).map((part, i) => (
-                              <span key={i}>
-                                {i > 0 && ' '}
-                                <span className="term">{part}</span>
-                              </span>
-                            ))
-                          : exercises[ex].goal}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {sameFile ? (
-            <p className="file-conditions">
-              <LockKeyhole size={15} /> Condições do arquivo bloqueadas. Recomeçar preserva as regras e
-              as ajudas.
-            </p>
-          ) : (
-            <>
-              <label className="setting">
-                Sistema
-                <Systems
-                  label="Sistema do novo exercício"
-                  value={draftSystem}
-                  select={(to) => {
-                    setPermitted(permitted.map((r) => corresponding(r, to)))
-                    setDraftSystem(to)
-                  }}
-                />
-              </label>
-              <label
-                className="setting"
-                title={
-                  enabled
-                    ? 'Manter juntos todos os componentes de cada grupo aberto, na ordem original.'
-                    : 'Requer ∧ Intro e ∧ Elim.'
-                }
-              >
-                <input
-                  type="checkbox"
-                  checked={openIntro && enabled}
-                  disabled={!enabled}
-                  onChange={(e) => setOpenIntro(e.target.checked)}
-                />
-                Permitir abrir conjunções em ∧ Intro
-              </label>
-              <label className="setting">
-                Preenchimento de conclusões
-                <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-                  {Object.entries(modes).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {insertion && (
-                <label className="setting">
-                  <input type="checkbox" checked={allow} onChange={(e) => setAllow(e.target.checked)} />{' '}
-                  Habilitar Inserir suportes em → Intro e ∧ Intro
-                </label>
-              )}
-            </>
-          )}
-          {dirtyWarning}
-          <div className="actions">
-            <button onClick={closeDialog}>Cancelar</button>
-            <button className="primary" onClick={begin}>
-              {sameFile ? 'Recomeçar' : 'Começar'}
-            </button>
-          </div>
-        </Dialog>
+        <NewExercise
+          profile={p.profile}
+          proof={p}
+          fromFile={fromFile}
+          dirty={dirty}
+          closeDialog={closeDialog}
+          replace={replace}
+        />
       )}
       {(modal === 'download' || modal === 'pdf') && (
         <Dialog title={modal === 'pdf' ? 'Exportar PDF' : 'Baixar cópia'} close={closeDialog}>

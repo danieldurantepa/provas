@@ -1,6 +1,6 @@
 # Provas
 
-**Editor de provas lógicas em dedução natural · Versão 1.1.1 (proposicional)**
+**Editor de provas lógicas em dedução natural · Versão 1.2.0 (proposicional)**
 
 [Abrir o Provas no navegador](https://danieldurantepa.github.io/provas/)
 
@@ -12,18 +12,26 @@ Para avaliar a demonstração que você construiu, o editor confere cada aplica�
 
 Você pode escolher entre dois sistemas formais de lógica proposicional, o do livro *Language, Proof and Logic* (LPL) e o do livro *Para Todxs – Natal*.
 
-O Provas ainda é um protótipo. A versão 1.1.1 é a primeira versão estável para uso em sala de aula. Para as próximas versões, pretendemos incluir a lógica de primeira ordem, sistemas modais e sistemas não clássicos, além de ferramentas mais sofisticadas de verificação.
+O Provas ainda é um protótipo. A versão 1.1.1 foi a primeira versão estável para uso em sala de aula. A 1.2.0 é a primeira destinada à divulgação aos estudantes. Para as próximas versões, pretendemos incluir a lógica de primeira ordem, sistemas modais e sistemas não clássicos, além de ferramentas mais sofisticadas de verificação.
 
 ## Para começar
 
-1. Escolha um dos sistemas formais, **LPL** ou **Para Tod*x*s**.
-2. Para conhecer as funcionalidades do Provas, abra **Prova › Exemplo de prova**. Você verá e poderá editar uma demonstração da lei de Peirce. Para começar outro argumento, use **Arquivo › Novo exercício…**.
-3. Escreva uma fórmula, escolha a regra e clique nos números das linhas que a justificam. Para citar uma subprova encerrada, clique no número de uma de suas linhas ao aplicar a regra correspondente.
+1. Escolha o sistema **LPL** ou **Para Tod*x*s**. Em **Ajuda**, a seção **Faça uma primeira prova** acompanha a construção de uma demonstração passo a passo.
+2. Na tela inicial, use **Escolher exercício**, **Insira seu argumento** ou **Abrir prova**. Para examinar uma demonstração pronta da lei de Peirce, clique em **Ver exemplo de prova**. Durante a edição, use **Arquivo › Novo exercício…** para mudar de argumento.
+3. Escreva uma fórmula, escolha a regra e clique nos números das linhas que a justificam. Para citar uma subprova encerrada, clique no número de uma de suas linhas. Cada citação fica em verde. Uma faixa branca separa citações vizinhas.
 4. Clique em **Verificar prova**. Chegar à fórmula desejada e ter uma prova verificada são coisas distintas. Confira também as justificações e as hipóteses de que a conclusão depende.
+
+## Digitação e atalhos
+
+A linha azul indica onde os comandos de edição atuam, mesmo que o cursor esteja fora da fórmula. As teclas ↑ e ↓ movem o foco entre as linhas. Esc alterna entre edição e visualização. Consulte **Atalhos** para ver as combinações do seu teclado.
+
+Você pode usar os botões ou digitar a fórmula inteira. Os botões de letras acompanham o argumento. É possível digitar outras letras, usar índices (por exemplo, `p12` produz P₁₂) e agrupar expressões com parênteses, colchetes ou chaves.
 
 | Para escrever | ¬ | ∧ | ∨ | → | ↔ | ⊥ |
 | --- | --- | --- | --- | --- | --- | --- |
 | Digite | `*n` | `*e` | `*o` | `*i` | `*b` | `*a` |
+
+## Sistemas formais
 
 Os dois sistemas diferem em algumas regras e na maneira de escrever justificações. Por exemplo, no LPL, de **¬¬P** obtemos **P** por **¬ Elim**. No Para Tod*x*s, **¬E** se aplica a uma sentença e à sua negação para obter **⊥**. Nesse perfil, a prova indireta (**PI**) permite concluir **P** ao encerrar uma subprova que parte de **¬P** e chega a **⊥**.
 
@@ -40,7 +48,7 @@ Os dois sistemas diferem em algumas regras e na maneira de escrever justificaç�
 O Provas roda no seu navegador e verifica as provas localmente, sem usar inteligência artificial. Você pode guardar uma cópia do editor no computador e usá-la mesmo sem conexão com a internet.
 
 1. Com a [página do Provas](https://danieldurantepa.github.io/provas/) aberta, use o comando **Salvar página como…** do menu do navegador.
-2. Se o navegador oferecer opções de formato, escolha **Página da Web, somente HTML** (*Webpage, HTML Only*). Dê ao arquivo um nome como `Provas-1.1.1.html`.
+2. Se o navegador oferecer opções de formato, escolha **Página da Web, somente HTML** (*Webpage, HTML Only*). Dê ao arquivo um nome como `Provas-1.2.0.html`.
 3. Para usar o editor sem conexão, abra esse arquivo no navegador.
 
 **Salvar o editor e salvar uma prova são operações diferentes.** No Provas, **Arquivo › Salvar prova…**, `Ctrl+S` e `⌘S` salvam a demonstração em um arquivo `.json`. Para continuar o trabalho, abra o editor e use **Arquivo › Abrir prova…**.
@@ -49,7 +57,7 @@ Se preferir baixar o editor pelo GitHub, abra [docs/index.html](docs/index.html)
 
 ## Código-fonte e compilação
 
-O [código da versão 1.1.1](src/) inclui o analisador de fórmulas e a verificação em `src/logic/`, a estrutura e a edição das provas em `src/proof/` e a interface, a leitura de arquivos e a exportação em `src/interface/`.
+O [código da versão 1.2.0](src/) inclui o analisador de fórmulas e a verificação em `src/logic/`, a estrutura e a edição das provas em `src/proof/` e a interface, a leitura de arquivos e a exportação em `src/interface/`.
 
 Para compilar, use Node.js 24 e npm. Na raiz do projeto, execute
 
@@ -58,7 +66,7 @@ npm ci
 npm run build
 ```
 
-O segundo comando verifica os tipos e gera `dist/index.html`. Para trabalhar localmente durante a edição, use `npm run dev`. A compilação padrão da versão 1.1.1 pressupõe que a variável `VITE_SUPORTES` esteja ausente.
+O segundo comando verifica os tipos e gera `dist/index.html`. Para trabalhar localmente durante a edição, use `npm run dev`. A compilação padrão da versão 1.2.0 pressupõe que a variável `VITE_SUPORTES` esteja ausente.
 
 | Arquivo | Função |
 | --- | --- |

@@ -115,6 +115,7 @@ export function RuleMenu({ profile, row, reading, active, allowed, focus, choose
       <button
         ref={trigger}
         className="rule"
+        data-key={reading ? undefined : '↑ ou ↓ · abrir regras'}
         aria-label={'Regra ' + number}
         aria-haspopup="menu"
         aria-expanded={!!menu}
@@ -127,6 +128,15 @@ export function RuleMenu({ profile, row, reading, active, allowed, focus, choose
           setMenu(menu ? null : 'root')
         }}
         onKeyDown={(e) => {
+          if (
+            e.nativeEvent.isComposing ||
+            e.keyCode === 229 ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey ||
+            e.shiftKey
+          )
+            return
           if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
             e.preventDefault()
             setMenu('root')
@@ -143,7 +153,7 @@ export function RuleMenu({ profile, row, reading, active, allowed, focus, choose
         <button
           className="clear-rule"
           aria-label={'Retirar regra ' + number}
-          title="Retirar regra"
+          aria-description="Retirar regra"
           onClick={() => finish(null)}
         >
           <X size={12} />
@@ -171,7 +181,12 @@ export function RuleMenu({ profile, row, reading, active, allowed, focus, choose
               </button>
             ))}
             {allowed.includes('PI') && (
-              <button role="menuitem" title="Prova indireta" tabIndex={-1} onClick={() => finish('PI')}>
+              <button
+                role="menuitem"
+                aria-description="Prova indireta"
+                tabIndex={-1}
+                onClick={() => finish('PI')}
+              >
                 PI
               </button>
             )}
