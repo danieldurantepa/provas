@@ -74,7 +74,7 @@ npm ci
 npm run build
 ```
 
-O segundo comando verifica os tipos e gera `dist/index.html`. Para trabalhar localmente durante a edição, use `npm run dev`. A compilação padrão da versão 1.2.0 pressupõe que a variável `VITE_SUPORTES` esteja ausente.
+O segundo comando verifica os tipos e gera `dist/index.html`. Para trabalhar localmente durante a edição, use `npm run dev`. Para reproduzir o HTML da distribuição, compile sem definir a variável `VITE_SUPORTES`.
 
 | Arquivo | Função |
 | --- | --- |
