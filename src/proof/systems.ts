@@ -4,7 +4,9 @@ import {
   indexProof,
   LPL,
   PT,
-  readProof,
+  type Line,
+  type Block,
+  type Item,
   rulesFor,
   type Book,
   type Proof,
@@ -12,7 +14,6 @@ import {
   type Row,
   type Rule,
 } from './model'
-import original from './peirce.json'
 
 // Regra do arquivo + perfil determinam a operação. Nunca ler o ¬ Elim antigo como ¬E.
 export function corresponding(r: Rule, to: Profile): Rule {
@@ -70,22 +71,50 @@ export function justification(book: Book, r: Row) {
     .join('   ')
 }
 
-// A prova recebida permanece intacta. Só a cópia do Para Todxs troca
-// as três contradições de nome e deriva o terceiro excluído diretamente por PI.
+// D60.1. O exemplo precisa de identidades estáveis para distinguir uma
+// troca de perfil no original intacto de uma conversão da tentativa do aluno.
 export function peirce(profile: Profile): Proof {
-  const proof = readProof(JSON.stringify(original))
-  if (profile === LPL) return proof
-  if (proof.version !== 2) throw Error('Exemplo inesperado.')
-  proof.profile = PT
-  proof.allowed = [...rulesFor(PT)]
-  const rows = indexProof(proof).rows
-  for (const { line } of rows) if (line.rule === '⊥ Intro') line.rule = '¬ Elim'
-  const dn = rows[19].line,
-    excluded = rows[20].line
-  if (dn.rule !== '¬ Intro' || excluded.rule !== '¬ Elim' || excluded.refs[0] !== dn.id)
-    throw Error('Confira a demonstração do terceiro excluído.')
-  excluded.rule = 'PI'
-  excluded.refs = dn.refs
-  proof.items = proof.items.filter((item) => item.id !== dn.id)
-  return proof
+  const goal = '((A → B) → A) → A'
+  const step = (id: string, text: string, rule: Rule | null, ...refs: string[]): Line => ({
+    kind: rule ? 'step' : 'hyp',
+    id,
+    text,
+    rule,
+    refs,
+  })
+  const sub = (id: string, ...items: Item[]): Block => ({ kind: 'block', id, open: false, items })
+  const clash = profile === LPL ? '⊥ Intro' : '¬ Elim'
+  const conditional = sub(
+    'conditional',
+    step('a', 'A', null),
+    step('clash1', '⊥', clash, 'a', 'notA'),
+    step('b', 'B', '⊥ Elim', 'clash1'),
+  )
+  const indirect = sub(
+    'indirect',
+    step('notA', '¬A', null),
+    conditional,
+    step('ab', 'A → B', '→ Intro', 'conditional'),
+    step('applied', 'A', '→ Elim', 'major', 'ab'),
+    step('clash2', '⊥', clash, 'applied', 'notA'),
+  )
+  const finish =
+    profile === LPL
+      ? [step('double', '¬¬A', '¬ Intro', 'indirect'), step('result', 'A', '¬ Elim', 'double')]
+      : [step('result', 'A', 'PI', 'indirect')]
+  return {
+    version: 2,
+    exercise: 'custom',
+    profile,
+    mode: 'strict',
+    goal,
+    help: 'instant',
+    supports: true,
+    premises: [],
+    allowed: [...rulesFor(profile)],
+    items: [
+      sub('outer', step('major', '(A → B) → A', null), indirect, ...finish),
+      step('conclusion', goal, '→ Intro', 'outer'),
+    ],
+  }
 }

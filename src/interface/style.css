@@ -151,6 +151,9 @@ footer {
   border: 0;
 }
 .brand {
+  padding: 0;
+  border: none;
+  border-radius: 0;
   display: flex;
   align-items: center;
   font-size: 22px;
@@ -170,7 +173,7 @@ button svg.logo {
   height: 18px;
   stroke-width: 2;
 }
-.brand .logo {
+.top .brand .logo {
   color: #76e2cc;
   width: 26px;
   height: 30px;
@@ -178,7 +181,7 @@ button svg.logo {
 .brand .inner {
   color: white;
 }
-.top > button,
+.top > button:not(.brand),
 .top summary {
   font-size: 14px;
 }
@@ -306,6 +309,23 @@ summary svg,
 }
 .verify button {
   min-width: 157px;
+}
+/* D61.1. Ao passar de hipótese a passo, o rótulo menor da lixeira
+   não pode deslocar a prova entre o início e o fim de um toque. */
+@media (min-width: 991px) {
+  .commands > button.danger {
+    min-width: 12.5em;
+  }
+}
+@media (min-width: 991px) and (max-width: 1170px) {
+  .commands > button.danger {
+    min-width: 11.5em;
+  }
+  .toolbar .group > button:not(.undo button),
+  .toolbar .split > button,
+  .toolbar .split summary {
+    padding-inline: 6px;
+  }
 }
 .palette {
   min-height: 46px;
@@ -474,7 +494,7 @@ summary svg,
   border-radius: 4px;
   line-height: 1.22;
 }
-.step:hover:not(.active, .picked) {
+:where(html:not([data-touch])) .step:hover:not(.active, .picked) {
   background: #f5f8fa;
 }
 .step.picked {
@@ -516,9 +536,12 @@ summary svg,
   height: calc(var(--rh) - 5px);
   padding: 0;
 }
-.line-no button:not(.focus-strip):hover:not(:disabled) {
+:where(html:not([data-touch])) .line-no button:not(.focus-strip):hover:not(:disabled) {
   background: #d0eee8;
   color: var(--green);
+}
+html[data-touch] .step:not(.active, .picked) .line-no button:not(.focus-strip) {
+  background: white;
 }
 .picked .line-no button:not(.focus-strip) {
   background: white;
@@ -1055,9 +1078,7 @@ input {
   .symbols button {
     min-width: 27px;
   }
-  .step {
-    min-height: 30px;
-  }
+
   .top summary {
     padding: 0 5px;
     gap: 2px;
@@ -1264,46 +1285,45 @@ input {
     flex-wrap: wrap;
   }
 }
-@media (min-width: 871px) {
-  .overview .state svg {
-    width: 11px;
-    height: 11px;
-  }
-  .overview .state {
-    line-height: 1;
-    white-space: nowrap;
-  }
-  .overview .rule,
-  .overview .citations button {
-    font-size: 11px;
-    line-height: 1.05;
-  }
-  .overview .line-no button:not(.focus-strip) {
-    height: var(--rh);
-    border: none;
-  }
-  .overview .rule {
-    margin: 1px 0;
-    height: calc(var(--rh) - 2px);
-  }
-  .overview .citations {
-    padding-top: 1px;
-  }
-  .overview .steps {
-    padding-bottom: 0;
-  }
+.overview .state svg {
+  width: 11px;
+  height: 11px;
+}
+.overview .state {
+  line-height: 1;
+  white-space: nowrap;
+}
+.overview .rule,
+.overview .citations button {
+  line-height: 1.05;
+}
+.overview .line-no button:not(.focus-strip) {
+  height: var(--rh);
+  border: none;
+}
+.overview .rule {
+  margin: 1px 0;
+  height: calc(var(--rh) - 2px);
+}
+.overview .citations {
+  padding-top: 1px;
+}
+.overview .steps {
+  padding-bottom: 0;
 }
 
 @media (pointer: coarse) {
   .line-no button:not(.focus-strip) {
-    min-height: 30px;
+    min-height: min(30px, var(--rh));
     min-width: 38px;
   }
-  .rule {
-    min-height: 28px;
-  }
+  .rule,
   .citations button {
-    min-height: 28px;
+    min-height: min(28px, calc(var(--rh) - 6px));
+  }
+  .overview .rule,
+  .overview .citations button {
+    min-height: 0;
   }
 }
 
@@ -1811,6 +1831,9 @@ select,
 
 /* D56. A tela de entrada antecede a sessão de prova. */
 .home .top .brand {
+  padding: 0;
+  border: none;
+  border-radius: 0;
   display: flex;
   border: 0;
   margin: 0;
@@ -2158,6 +2181,25 @@ dialog:has(.guide) {
 .key-panel details {
   border-top: 1px solid var(--line);
 }
+.touch-guide ul {
+  list-style: none;
+  margin: 8px 5px;
+  padding: 0;
+}
+.touch-guide li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 3px 0;
+}
+.touch-guide svg {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 4px;
+  background: var(--pale);
+  border-radius: 5px;
+}
 .guide details:first-child {
   border: 0;
 }
@@ -2249,6 +2291,8 @@ dialog:has(.guide) {
   margin-block: 20px;
 }
 .key-panel .pairs div {
+  justify-content: center;
+  gap: 14px;
   background: var(--pale);
   padding: 10px 14px;
   border-radius: 8px;
@@ -2287,5 +2331,276 @@ dialog:has(.guide, .key-panel) {
   }
   .palette .letters {
     gap: 5px;
+  }
+}
+
+/* D59. A marca continua no mesmo ponto do cabeçalho. */
+.top .brand:hover {
+  background: transparent;
+  color: #9ef6e3;
+}
+.top [data-about-pointer]:focus {
+  outline: none;
+}
+.top .brand:focus-visible {
+  outline-color: #9ef6e3;
+}
+.drop hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px;
+}
+dialog:has(.about) {
+  max-width: min(460px, 95vw);
+}
+.about {
+  text-align: center;
+}
+.about .logo {
+  margin: 0 auto;
+  width: 44px;
+  height: 50px;
+  color: var(--green);
+}
+.about .inner {
+  color: var(--ink);
+}
+.about h3 {
+  margin: 2px 0 0;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.about p {
+  text-align: left;
+  margin: 16px 0 10px;
+}
+.about .author-name {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.about-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-weight: 580;
+}
+.about a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+.about .copyright {
+  font-size: 13px;
+  text-align: center;
+}
+.about .licenses {
+  text-align: left;
+  margin-bottom: 0;
+  padding-top: 9px;
+}
+.reduced .step {
+  font-size: var(--small);
+}
+.reduced .state svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.reduced .rule,
+.reduced .citations button {
+  font-size: var(--small);
+}
+.reduced .clear-rule svg,
+.reduced .rule svg {
+  width: 1em;
+  height: 1em;
+}
+.sheet {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* D59.5. O ponto de inserção permanece visível no campo protegido. */
+.formula-entry:focus {
+  /* A linha azul e o cursor indicam a posição de edição depois de bloquear. */
+  outline: none;
+}
+.touch-selection span {
+  position: absolute;
+  pointer-events: none;
+  background: rgb(54 94 214 / 24%);
+}
+.touch-caret {
+  position: absolute;
+  pointer-events: none;
+  height: calc(var(--math) * 1.14);
+  transform: translateY(-50%);
+  width: 1.5px;
+  background: var(--blue);
+}
+.formula[inputmode='none'] {
+  caret-color: transparent;
+  -webkit-text-fill-color: currentColor;
+}
+.touch-tools {
+  display: flex;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 1px solid var(--edge);
+  flex: none;
+}
+.touch-tools button {
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  border-color: var(--edge);
+}
+.touch-tools svg {
+  width: 20px;
+  height: 20px;
+}
+.touch-tools .toggle-keyboard {
+  width: 42px;
+  margin-left: 4px;
+}
+.touch-tools .toggle-keyboard[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+}
+@media (max-width: 1100px) {
+  .touch-tools + .zoom span {
+    display: none;
+  }
+  .palette:has(.touch-tools) {
+    gap: 6px;
+  }
+}
+@media (max-width: 850px) {
+  .touch-tools + .zoom button {
+    min-width: 32px;
+    padding: 0 4px;
+  }
+  .touch-tools + .zoom button:nth-of-type(2) {
+    width: 50px;
+  }
+  .touch-tools {
+    gap: 2px;
+    padding-left: 5px;
+  }
+  .touch-tools button {
+    width: 32px;
+  }
+  .palette:has(.touch-tools) .symbols button {
+    padding: 0 4px;
+  }
+}
+@media (max-width: 715px) {
+  .palette:has(.touch-tools) {
+    flex-wrap: wrap;
+  }
+  .palette:has(.touch-tools) .symbols {
+    flex: 1 1 100%;
+  }
+  .touch-tools {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+/* D59.6. O enunciado continua com as duas barras do diagrama de Fitch. */
+.levels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.levels button {
+  background: var(--pale);
+  font-size: 13px;
+  padding: 4px;
+  min-height: 38px;
+}
+.levels span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 480;
+}
+.levels button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+}
+.levels button[aria-pressed='true'] span {
+  color: #aceadd;
+}
+.catalog-title {
+  margin: 15px 3px 7px;
+  font-size: 16px;
+}
+.catalog-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.selected-title {
+  color: var(--muted);
+  align-self: center;
+  margin-left: auto;
+}
+.actions:has(.selected-title) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.choices.primary-list {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(94px, auto);
+}
+.primary-list button {
+  grid-column: span 2;
+}
+.primary-list button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.primary-list .therefore {
+  white-space: normal;
+  text-wrap: balance;
+}
+@media (max-width: 900px) {
+  .levels button {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .choices.primary-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .primary-list button:nth-child(n) {
+    grid-column: span 1;
+  }
+  .primary-list button:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 560px) {
+  .problem-mode {
+    flex-wrap: wrap;
+  }
+  .problem-mode button {
+    font-size: 12px;
+  }
+  .levels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .choices.primary-list {
+    grid-template-columns: 1fr;
+  }
+  .selected-title {
+    font-size: 12px;
+  }
+}
+@media (min-width: 716px) and (max-width: 800px) {
+  .palette:has(.touch-tools) .symbols {
+    gap: 2px;
+  }
+  .palette:has(.touch-tools) .letters {
+    margin-left: 3px;
+    padding-left: 5px;
+    gap: 3px;
   }
 }

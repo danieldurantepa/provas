@@ -1,5 +1,27 @@
 # Versões públicas do Provas
 
+## 1.3.0
+
+- 30 exercícios distribuídos em cinco níveis de dificuldade. Os 24 exercícios anteriores continuam disponíveis na série **Complementares**.
+- Edição por toque no tablet com controle do teclado virtual, botões para posicionar o cursor e apagar e zoom da prova até 40%. O teclado físico permanece disponível.
+- Demonstração mais curta da lei de Peirce nos dois sistemas. A Ajuda compara as duas demonstrações e apresenta os exemplos canônicos de introdução e eliminação da conjunção.
+- Correção da saída de uma subprova depois de excluir a linha que a seguia, inclusive quando se exclui a última linha da prova.
+- Ajustes na apresentação dos atalhos e no destaque das citações. A janela **Sobre o Provas** pode ser aberta pelo nome do editor ou pelo menu **Arquivo**.
+
+O cálculo, as regras de inferência e o formato dos arquivos de prova foram preservados. A versão 1.3.0 abre arquivos das versões anteriores. A 1.2.0 não reconhece os identificadores dos 30 exercícios novos.
+
+### Limites conhecidos
+
+A versão é proposicional e admite uma conclusão por exercício. Não há gravação automática nem importação de arquivos `.prf`. A inserção automática de suportes continua desativada. A interface específica para celulares está prevista para uma etapa posterior.
+
+### Identificação do arquivo
+
+O HTML tem 528.988 bytes. No macOS, execute `shasum -a 256 docs/index.html` na raiz do projeto. O SHA-256 esperado é
+
+```text
+9f358678ee5b01d70e5aeaf3c6e20f1d163d9f6c0127a033be754bdf74861908
+```
+
 ## 1.2.0
 
 - Tela inicial com escolha de exercício, entrada de argumento próprio, abertura de arquivo e demonstração da lei de Peirce.

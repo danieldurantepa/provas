@@ -1,3 +1,11 @@
+import {
+  TouchCaret,
+  physicalKey,
+  placeAt,
+  position,
+  focusKeepingRange,
+  requestKeyboard,
+} from './TouchInput'
 import { citations } from '../proof/systems'
 import { RuleMenu } from './RuleMenu'
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -7,6 +15,7 @@ import { indices, format, editInput } from '../logic/formula'
 import { type Result, verify } from '../logic/verify'
 
 type Props = {
+  virtual: boolean | null
   selecting?: Row
   extract: (text: string) => void
   suggestion: string
@@ -60,6 +69,8 @@ export function inputOf(id: string) {
 }
 function FormulaField({
   r,
+  virtual,
+  zoom,
   active,
   reading,
   write,
@@ -70,6 +81,8 @@ function FormulaField({
   measure,
 }: {
   r: Row
+  virtual: Props['virtual']
+  zoom: number
   active: boolean
   reading: boolean
   write: Props['write']
@@ -82,6 +95,10 @@ function FormulaField({
   const field = useRef<HTMLTextAreaElement>(null)
   const { line: l, number: n } = r
   const value = indices(l.text)
+  const manual = virtual === false && !reading && l.kind !== 'premise'
+  const pointer = useRef('')
+  const retap = useRef(false)
+  const [composition, setComposition] = useState<string | null>(null)
   const caretAfterEdit = useRef<number | null>(null)
   const fixed = () => {
     if (!reading && l.kind === 'premise') blocked('Premissa fixa. Selecione uma linha editável.')
@@ -89,7 +106,12 @@ function FormulaField({
   const [editing, setEditing] = useState(false)
   // Quebra visual antes do conectivo externo sem modificar a sentença.
   let shown = value
-  if (!editing && measure(value) > maxWidth && (r.tree?.op === '→' || r.tree?.op === '↔')) {
+  if (
+    !editing &&
+    !(virtual !== null && !reading && l.kind !== 'premise') &&
+    measure(value) > maxWidth &&
+    (r.tree?.op === '→' || r.tree?.op === '↔')
+  ) {
     let depth = 0,
       min = Infinity,
       pos = -1
@@ -110,32 +132,27 @@ function FormulaField({
     if (pos !== null && document.activeElement === t) t.setSelectionRange(pos, pos)
     t.style.height = '0px'
     t.style.height = t.scrollHeight + 'px'
-  }, [shown, maxWidth, measure, suggestion])
+  }, [shown, maxWidth, measure, suggestion, composition])
   return (
-    <textarea
-      id={'formula-' + l.id}
-      ref={field}
-      rows={1}
-      aria-label={'Fórmula ' + n}
-      className={suggestion ? 'formula preview' : 'formula'}
-      value={shown}
-      tabIndex={reading ? -1 : 0}
-      readOnly={reading || l.kind === 'premise'}
-      autoCapitalize="characters"
-      autoCorrect="off"
-      spellCheck={false}
-      placeholder={suggestion || (active ? (l.kind === 'hyp' ? 'Hipótese' : 'Escreva aqui') : '')}
-      onFocus={() => {
-        if (reading) return
-        setEditing(true)
-        focus(r)
-      }}
-      onBlur={() => setEditing(false)}
-      onPaste={fixed}
-      onCut={fixed}
-      onDrop={fixed}
+    <div
+      className="formula-entry"
+      tabIndex={manual && active ? -1 : undefined}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing || e.keyCode === 229) return
+        const t = field.current!
+        if (e.nativeEvent.isComposing || (e.keyCode === 229 && e.key !== 'Dead' && e.key !== 'Process'))
+          return
+        if (manual) {
+          // Primeira tecla física depois do bloqueio. Só agora levar o foco
+          // à fórmula protegida, inclusive para uma seleção ou um recorte.
+          if (e.target === e.currentTarget && e.key !== 'Tab') focusKeepingRange(t)
+          return physicalKey(e, t, (text, caret) => {
+            if (text === value) position(t, caret)
+            else {
+              caretAfterEdit.current = caret
+              write(r, text)
+            }
+          })
+        }
         if (
           !e.ctrlKey &&
           !e.metaKey &&
@@ -143,19 +160,80 @@ function FormulaField({
         )
           fixed()
       }}
-      onChange={(e) => {
-        const t = e.target,
-          raw = t.value.replace(/[\n\r]/g, ' ')
-        const { text: next, caret } = editInput(raw, t.selectionStart, value)
-        if (next === value && raw !== next) {
-          t.value = next
-          t.setSelectionRange(caret, caret)
-          return
-        }
-        caretAfterEdit.current = next !== raw ? caret : null
-        write(r, next)
-      }}
-    />
+    >
+      <textarea
+        id={'formula-' + l.id}
+        ref={field}
+        rows={1}
+        aria-label={'Fórmula ' + n}
+        className={suggestion ? 'formula preview' : 'formula'}
+        value={composition ?? shown}
+        tabIndex={reading ? -1 : 0}
+        readOnly={manual || reading || l.kind === 'premise'}
+        inputMode={manual || reading ? 'none' : virtual && l.kind !== 'premise' ? 'text' : undefined}
+        onPointerDown={(e) => {
+          pointer.current = e.pointerType
+          retap.current = e.pointerType === 'touch' && document.activeElement === e.currentTarget
+        }}
+        onClick={(e) => {
+          if (!e.detail) return
+          const t = e.currentTarget
+          if (!manual) {
+            if (virtual && !t.readOnly && pointer.current === 'touch' && composition === null) {
+              // O iPad pode dispensar o teclado sem disparar blur. Um toque
+              // simples renova o foco sem desfazer uma seleção nativa.
+              if (retap.current && e.detail === 1 && t.selectionStart === t.selectionEnd)
+                focusKeepingRange(t, true)
+              else if (document.activeElement !== t) focusKeepingRange(t)
+              requestKeyboard('show')
+            }
+            return
+          }
+          t.focus({ preventScroll: true })
+          if (pointer.current !== 'mouse' || t.selectionStart === t.selectionEnd)
+            placeAt(t, e.clientX, e.clientY)
+        }}
+        onCompositionStart={(e) => {
+          if (!e.currentTarget.readOnly) setComposition(e.currentTarget.value)
+        }}
+        onCompositionEnd={(e) => {
+          if (e.currentTarget.readOnly && composition === null) return
+          setComposition(null)
+          const t = e.currentTarget
+          const result = editInput(t.value.replace(/[\n\r]/g, ' '), t.selectionStart, value)
+          caretAfterEdit.current = result.caret
+          write(r, result.text)
+        }}
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder={suggestion || (active ? (l.kind === 'hyp' ? 'Hipótese' : 'Escreva aqui') : '')}
+        onFocus={() => {
+          if (reading) return
+          setEditing(true)
+          focus(r)
+        }}
+        onBlur={() => setEditing(false)}
+        onPaste={fixed}
+        onCut={fixed}
+        onDrop={fixed}
+        onChange={(e) => {
+          if (e.target.readOnly) return
+          const t = e.target,
+            raw = t.value.replace(/[\n\r]/g, ' ')
+          if (composition !== null) return setComposition(t.value)
+          const { text: next, caret } = editInput(raw, t.selectionStart, value)
+          if (next === value && raw !== next) {
+            t.value = next
+            t.setSelectionRange(caret, caret)
+            return
+          }
+          caretAfterEdit.current = next !== raw ? caret : null
+          write(r, next)
+        }}
+      />
+      {manual && active && <TouchCaret id={l.id} value={shown} width={maxWidth} zoom={zoom} />}
+    </div>
   )
 }
 export function ProofTable(props: Props) {
@@ -201,7 +279,7 @@ export function ProofTable(props: Props) {
   const state = small ? 32 : Math.max(140, Math.min(238, 205 * z))
   // Reservar para todas as linhas o espaço medido com as citações em foco.
   // Só quebrar quando a coluna tiver de disputar espaço com a fórmula.
-  const size = small ? 12 : Math.max(11, 14 * Math.min(1.35, z))
+  const size = Math.max(10, (small ? 12 : 14) * Math.min(1.35, z))
   const labels = document.createElement('canvas').getContext('2d')!
   labels.font = 'bold ' + size + 'px LogicArrow, Inter, sans-serif'
   const ruleWidth = Math.ceil(labels.measureText('↔ Intro').width) + 46
@@ -256,18 +334,18 @@ export function ProofTable(props: Props) {
     '--rule-width': ruleWidth + 'px',
     '--state': state + 'px',
     '--tick-length': Math.min(font * 0.67, indent * 0.75) + 'px',
-    '--hint-size': Math.max(9, hintSize) + 'px',
+    '--hint-size': Math.max(7, hintSize) + 'px',
     '--math': font + 'px',
     '--pad': pad + 'px',
-    '--rh': Math.max(small ? 30 : 14, 31 * z) + 'px',
-    '--small': Math.max(11, 14 * Math.min(1.35, z)) + 'px',
+    '--rh': Math.max(14, 31 * z) + 'px',
+    '--small': size + 'px',
     '--left': left + 'px',
   } as CSSProperties
   const firstNotPremise = book.rows.findIndex((r) => r.line.kind !== 'premise')
 
   return (
     <div
-      className={'sheet' + (zoom <= 60 ? ' overview' : '')}
+      className={'sheet' + (zoom <= 60 ? ' overview' : '') + (zoom < 100 ? ' reduced' : '')}
       ref={area}
       style={vars}
       aria-label="Prova"
@@ -398,7 +476,9 @@ export function ProofTable(props: Props) {
                   </div>
                 ) : (
                   <FormulaField
-                    {...{ r, active, reading, focus, write, blocked, measure }}
+                    key={props.virtual === false ? 'touch' : 'native'}
+                    {...{ r, active, reading, focus, write, blocked, measure, zoom }}
+                    virtual={props.virtual}
                     suggestion={active ? props.suggestion : ''}
                     maxWidth={availableWidth}
                   />

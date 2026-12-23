@@ -197,6 +197,8 @@ export function useButtonHints() {
         h = hint.offsetHeight
       let x = r.left + (r.width - w) / 2
       let y = r.top >= h + 10 ? r.top - h - 4 : r.bottom + 4
+      if (button.closest('.toolbar') && !button.closest('.drop') && r.bottom + h + 10 <= innerHeight)
+        y = r.bottom + 4
       // Os itens vizinhos de um menu precisam continuar visíveis.
       if (button.closest('.drop, .rule-popup')) {
         if (r.right + 12 + w < innerWidth) x = r.right + 6
