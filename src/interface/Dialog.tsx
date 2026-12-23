@@ -1,8 +1,19 @@
 import { type Profile, type Rule, rulesFor, LPL, PT } from '../proof/model'
 import { ruleLabel } from '../proof/systems'
 import notices from '../../docs/TERCEIROS.txt?raw'
-import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
+import { version } from '../../package.json'
+import { X, ChevronLeft, ChevronRight, Delete, Keyboard, KeyboardOff } from 'lucide-react'
+import { hasTouch } from './TouchInput'
+export const release = version.replace(/-experimental\.(\d+)$/, ' · Experimental $1')
+export function Credits() {
+  return (
+    <details className="licenses">
+      <summary>Créditos e licenças de terceiros</summary>
+      <pre>{notices}</pre>
+    </details>
+  )
+}
 export function SystemName({ profile }: { profile: Profile }) {
   return profile === PT ? (
     <span className="book-name">
@@ -22,10 +33,26 @@ export function Dialog({
   children: ReactNode
 }) {
   const el = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = el.current!
+    // D60.5. Manter a posição de navegação, sem desenhar um contorno
+    // ao retornar de Sobre por clique ou toque. Tab volta a indicá-lo.
+    const trigger = d.querySelector('.about') && document.activeElement
+    let pointer = trigger?.hasAttribute('data-about-pointer')
+    const quiet = () => {
+      pointer = true
+    }
+    const reset = () => trigger?.removeAttribute('data-about-pointer')
+    if (trigger) d.addEventListener('pointerdown', quiet)
     d.showModal()
-    return () => d.close()
+    return () => {
+      d.close()
+      d.removeEventListener('pointerdown', quiet)
+      if (pointer && trigger && document.activeElement === trigger) {
+        trigger.setAttribute('data-about-pointer', '')
+        trigger.addEventListener('blur', reset, { once: true })
+      } else reset()
+    }
   }, [])
   return (
     <dialog
@@ -68,13 +95,13 @@ const examples: Record<Rule, [string, string, string]> = {
   ],
   '∧ Intro': [
     'Introdução da conjunção',
-    'De A e B, obtenha A ∧ B ∧ A. Cite cada linha uma só vez. De A ∧ B e C, obtenha (A ∧ B) ∧ C. Se a abertura estiver permitida, também pode escrever A ∧ B ∧ C.',
-    'De A ∧ B e C, não obtenha A ∧ C diretamente. Mesmo na abertura, o grupo deve conservar todos os componentes, juntos e na mesma ordem.',
+    'De A e B, conclua A ∧ B. Cite a linha de A e a linha de B.',
+    'Citar apenas a linha de A para concluir A ∧ B. Falta citar a linha de B.',
   ],
   '∧ Elim': [
     'Eliminação da conjunção',
-    'De P ∧ (Q ∧ R), extraia Q ∧ R. Dessa nova linha, extraia R.',
-    'Passar diretamente a R pula um nível. Extraia um componente imediato por vez.',
+    'De A ∧ B, conclua A. Da mesma conjunção, também é possível concluir B. Em cada passo, cite a linha de A ∧ B.',
+    'De A ∧ B, concluir B ∧ A em um só passo. A eliminação permite extrair um dos dois componentes.',
   ],
   '∨ Intro': [
     'Introdução da disjunção',
@@ -154,8 +181,39 @@ function Rules({ system }: { system: Profile }) {
 }
 export function Guide({ profile, insertion }: { profile: Profile; insertion: boolean }) {
   const [system, choose] = useState(profile)
+  const touch = hasTouch()
   return (
     <div className="guide">
+      {touch && (
+        <details className="touch-guide" open>
+          <summary>Edição pelo toque</summary>
+          <p>
+            Toque na fórmula para posicionar o cursor. Com o teclado virtual bloqueado, use os três
+            botões junto ao zoom.
+          </p>
+          <ul>
+            <li>
+              <ChevronLeft aria-hidden="true" /> Mova o cursor uma posição para a esquerda.
+            </li>
+            <li>
+              <ChevronRight aria-hidden="true" /> Mova o cursor uma posição para a direita.
+            </li>
+            <li>
+              <Delete aria-hidden="true" /> Apague a seleção ou o caractere à esquerda do cursor.
+            </li>
+            <li>
+              <KeyboardOff aria-hidden="true" /> Teclado bloqueado. Toque para digitar na fórmula.
+            </li>
+            <li>
+              <Keyboard aria-hidden="true" /> Teclado liberado. Toque para fechá-lo e bloquear.
+            </li>
+          </ul>
+          <p>
+            O teclado físico e os botões continuam funcionando nos dois casos. Nos formulários, digite
+            normalmente.
+          </p>
+        </details>
+      )}
       <details open>
         <summary>Por onde começar?</summary>
         <p>
@@ -163,8 +221,10 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           nome ao lado do cadeado para consultar as regras e as condições da atividade.
         </p>
         <p>
-          Em <b>Escolher exercício</b>, há 24 argumentos. Em <b>Insira seu argumento</b>, escreva uma
-          premissa por linha e a conclusão. Para demonstrar um teorema, deixe as premissas em branco.
+          Em <b>Escolher exercício</b>, escolha um dos seis níveis, com cinco exercícios cada. A série{' '}
+          <b>Complementares</b> conserva os 24 exercícios da versão 1.2.0 na mesma ordem. Selecione o
+          enunciado e clique em <b>Começar</b>. Em <b>Insira seu argumento</b>, escreva uma premissa por
+          linha e a conclusão. Para demonstrar um teorema, deixe as premissas em branco.
         </p>
         <p>
           Se já estiver trabalhando, use <b>Arquivo › Novo exercício…</b> para iniciar outra tentativa.
@@ -222,6 +282,14 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           <kbd>*a</kbd> ⊥. Também pode digitar <kbd>-&gt;</kbd> e <kbd>&lt;-&gt;</kbd>. Veja as demais
           teclas em <b>Atalhos</b>.
         </p>
+        {!touch && (
+          <p>
+            No tablet, toque na fórmula para posicionar o cursor. Com o teclado virtual desligado, use ‹
+            e › para ajustar a posição e ⌫ para apagar a seleção ou o caractere anterior. Toque no
+            teclado junto ao zoom para ativá-lo ou dispensá-lo. O teclado físico continua disponível. Nos
+            formulários, digite normalmente.
+          </p>
+        )}
         <p>
           Em <b>Regra</b>, escolha Intro ou Elim e depois o símbolo. Reit aparece diretamente. O × retira
           a regra. Para apagar a linha use <b>Excluir passo</b>. Na hipótese, <b>Excluir subprova</b>{' '}
@@ -240,6 +308,11 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           encerra a subprova.
         </p>
         <p>
+          Se apagar o passo que vinha logo depois da subprova, volte à última linha dela e use{' '}
+          <b>Encerrar subprova</b> outra vez. Você sai um nível. Se faltar um passo nesse nível, o editor
+          abre espaço para escrevê-lo.
+        </p>
+        <p>
           Na linha externa escreva P → Q e escolha <b>Regra › Intro › →</b>. Clique no número de qualquer
           linha do bloco. Confira se apareceu o intervalo inteiro. É a passagem da hipótese ao resultado
           que justifica o condicional.
@@ -254,9 +327,10 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           <b>Desabilitado</b>, escreva a fórmula.
         </p>
         <p>
-          Em ∧ Intro, uma linha A pode fornecer A ∧ A. Duas ou mais linhas fornecem suas fórmulas
-          inteiras na ordem dos cliques. Em ∧ Elim, quando houver destaque, clique no componente que
-          deseja extrair. Em ∨ Intro e ⊥ Elim, escreva a conclusão desejada.
+          Em <b>Imediato</b>, deixe a fórmula em branco e escolha ∧ Intro. Cite primeiro a linha de A e
+          depois a de B. A sugestão será A ∧ B, na ordem dos cliques. Em ∧ Elim, quando houver destaque
+          em A ∧ B, toque no componente que deseja extrair, A ou B. Em ∨ Intro e ⊥ Elim, escreva a
+          conclusão desejada.
         </p>
       </details>
       <details>
@@ -271,8 +345,9 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           você terminou. Pode conservar passos intermediários dispensáveis.
         </p>
         <p>
-          Para a meta A ∧ B ∧ C, valem também (A ∧ B) ∧ C e A ∧ (B ∧ C), com a mesma ordem e repetições.
-          Ao aplicar uma regra, respeite o agrupamento escrito.
+          Se a meta é uma conjunção, o editor aceita outro agrupamento dos mesmos componentes na
+          conclusão final, mantidas a ordem e as repetições. Ao aplicar uma regra, respeite o agrupamento
+          escrito.
         </p>
       </details>
       <details>
@@ -291,13 +366,30 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
         <summary>Como comparar as provas da lei de Peirce?</summary>
         <p>
           Na tela inicial, escolha <b>Ver exemplo de prova</b>. Durante uma atividade, use{' '}
-          <b>Prova › Exemplo de prova</b>. Compare os casos ¬A e A nas linhas 1–8 e 9–12. Por que basta
-          agora demonstrar A ∨ ¬A?
+          <b>Prova › Exemplo de prova</b>. Troque o sistema antes de editar para comparar as duas
+          demonstrações de ((A → B) → A) → A.
         </p>
         <p>
-          Observe o bloco 13–19. No LPL, usam-se ¬ Intro e ¬ Elim. No <SystemName profile={PT} />, PI
-          permite obter o terceiro excluído diretamente. Troque o sistema antes de editar para comparar
-          as duas demonstrações.
+          Na linha 1, supomos (A → B) → A. Queremos obter A. Para isso, supomos ¬A na linha 2. Na
+          subprova 3–5, supomos A, obtemos ⊥ com a linha 2 e daí extraímos B. Isso justifica A → B na
+          linha 6.
+        </p>
+        <p>
+          Por que a linha 7 cita 1 e 6? A hipótese A da linha 3 já está fora de alcance. Obtemos A
+          por eliminação do condicional. Com ¬A da linha 2, chegamos a ⊥ na linha 8.
+        </p>
+        <p>
+          O que se pode concluir da subprova <b>2–8</b>?
+        </p>
+        <p>
+          <b>LPL.</b> Na linha 9, ¬ Intro dá ¬¬A. Na linha 10, ¬ Elim dá A. Na linha 11, → Intro encerra
+          a demonstração citando 1–10.
+        </p>
+        <p>
+          <b>
+            <SystemName profile={PT} />.
+          </b>{' '}
+          Na linha 9, PI dá A diretamente. Na linha 10, →I encerra a demonstração citando 1–9.
         </p>
       </details>
       {insertion && (
@@ -334,12 +426,9 @@ export function Guide({ profile, insertion }: { profile: Profile; insertion: boo
           : 'As referências aparecem na ordem dos cliques.'}
       </p>
       <Rules system={system} />
-      <details className="licenses">
-        <summary>Créditos e licenças de terceiros</summary>
-        <pre>{notices}</pre>
-      </details>
+      <Credits />
       <small>
-        Provas 1.2.0 · Sistema em uso · <SystemName profile={profile} />
+        Provas {release} · Sistema em uso · <SystemName profile={profile} />
       </small>
     </div>
   )
