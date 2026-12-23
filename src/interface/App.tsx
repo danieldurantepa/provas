@@ -1,8 +1,18 @@
+import { flushSync } from 'react-dom'
+import {
+  TouchControls,
+  useTouchKeyboard,
+  move,
+  position,
+  requestKeyboard,
+  focusKeepingRange,
+} from './TouchInput'
 import { useLayoutEffect, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 import {
   TriangleAlert,
   BookOpen,
   Keyboard,
+  Info,
   ArrowRight,
   Eye,
   Pencil,
@@ -46,7 +56,8 @@ import {
   type Profile,
   type Rule,
   exercises,
-  exerciseIDs,
+  complementaryIDs,
+  primaryIDs,
   indexProof,
   readProof,
   type Proof,
@@ -70,7 +81,7 @@ import {
 } from '../proof/edit'
 import { ProofTable, inputOf } from './ProofTable'
 import { saveAs, downloadCopy, jsonName, pdfName } from './files'
-import { Dialog, Guide, SystemName } from './Dialog'
+import { Dialog, Guide, SystemName, Credits, release } from './Dialog'
 import {
   ShortcutPanel,
   SymbolButton,
@@ -135,6 +146,7 @@ type Modal =
   | 'new'
   | 'help'
   | 'keys'
+  | 'about'
   | 'system'
   | 'pdf'
   | 'remove'
@@ -187,6 +199,14 @@ function Menu({ label, children, cls = '' }: { label: ReactNode; children: React
     </details>
   )
 }
+const levels = [
+  'Regras diretas',
+  'Primeiras subprovas',
+  'Subprovas irmãs',
+  'Subprovas aninhadas',
+  'Teoremas e estratégias de prova',
+  'Desafios avançados',
+]
 function NewExercise({
   profile,
   proof: p,
@@ -209,8 +229,21 @@ function NewExercise({
   const template = !fromFile && p?.version === 2 ? p : null
   const [draftSystem, setDraftSystem] = useState(profile)
   const logicalRules = rulesFor(draftSystem).filter((r) => r !== 'Reit')
-  const [pick, setPick] = useState<Exercise>(p?.version === 1 ? p.exercise : 'A')
-  const [own, setOwn] = useState(initialOwn || fromFile || !!template)
+  const current = p?.version === 1 ? p.exercise : null
+  const [primary, selectPrimary] = useState(
+    current && primaryIDs.includes(current) ? current : primaryIDs[0],
+  )
+  const [extra, selectExtra] = useState(
+    current && complementaryIDs.includes(current) ? current : complementaryIDs[0],
+  )
+  const [series, setSeries] = useState(
+    initialOwn || !!template || (fromFile && !current) ? 'own' : current === extra ? 'extra' : 'primary',
+  )
+  const own = series === 'own'
+  const levelsOpen = series === 'primary'
+  const pick = levelsOpen ? primary : extra
+  const level = Math.floor(primaryIDs.indexOf(primary) / 5)
+  const visible = levelsOpen ? primaryIDs.slice(level * 5, level * 5 + 5) : complementaryIDs
   const [premises, setPremises] = useState(template?.premises.join('\n') ?? '')
   const [goal, setGoal] = useState(template?.goal ?? '')
   const [permitted, setPermitted] = useState<Rule[]>(() =>
@@ -226,8 +259,9 @@ function NewExercise({
     document.getElementById('exercise-' + ex)?.scrollIntoView({ block: 'start' })
   }
   useEffect(() => {
-    if (!own) showExercise(pick)
-  }, [own])
+    if (series === 'extra') showExercise(extra)
+    if (levelsOpen) document.querySelector('.choices')?.scrollTo(0, 0)
+  }, [series, level])
   // O mesmo exercício do catálogo, se veio de arquivo, só pode ser reiniciado.
   const sameFile = fromFile && !own && p?.version === 1 && p.exercise === pick
   function begin() {
@@ -286,13 +320,16 @@ function NewExercise({
   return (
     <Dialog title="Escolher exercício" close={closeDialog}>
       <div className="problem-mode">
-        <button aria-pressed={!own} onClick={() => setOwn(false)}>
-          Catálogo · 24
+        <button aria-pressed={levelsOpen} onClick={() => setSeries('primary')}>
+          Por níveis · 30
+        </button>
+        <button aria-pressed={series === 'extra'} onClick={() => setSeries('extra')}>
+          Complementares · 24
         </button>
         <button
           aria-pressed={own}
           onClick={() => {
-            setOwn(true)
+            setSeries('own')
             authorField.current = null
           }}
         >
@@ -361,18 +398,57 @@ function NewExercise({
         </section>
       ) : (
         <>
-          <div className="jump">
-            <button onClick={() => showExercise('A')}>01–12 · Condicional</button>
-            <button onClick={() => showExercise('M')}>13–18 · Conjunção</button>
-            <button onClick={() => showExercise('S')}>19–24 · Outras regras</button>
-          </div>
-          <div className="choices">
-            {exerciseIDs.map((ex) => (
+          {levelsOpen ? (
+            <>
+              <div className="levels" role="group" aria-label="Níveis">
+                {levels.map((title, i) => (
+                  <button
+                    key={title}
+                    aria-pressed={i === level}
+                    onClick={() => {
+                      if (i !== level) selectPrimary(primaryIDs[i * 5])
+                    }}
+                  >
+                    Nível {i + 1}{' '}
+                    <span>
+                      {primaryIDs[i * 5].slice(1)}–{primaryIDs[i * 5 + 4].slice(1)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <h3 className="catalog-title">{levels[level]}</h3>
+            </>
+          ) : (
+            <>
+              <p className="catalog-note">Lista da versão 1.2.0, com a numeração original.</p>
+              <div className="jump">
+                {(
+                  [
+                    ['A', '01–12 · Condicional'],
+                    ['M', '13–18 · Conjunção'],
+                    ['S', '19–24 · Outras regras'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      selectExtra(id)
+                      showExercise(id)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className={'choices' + (levelsOpen ? ' primary-list' : '')}>
+            {visible.map((ex) => (
               <button
                 id={'exercise-' + ex}
                 key={ex}
                 aria-pressed={pick === ex}
-                onClick={() => setPick(ex)}
+                onClick={() => (levelsOpen ? selectPrimary(ex) : selectExtra(ex))}
               >
                 <b>{exercises[ex].name}</b>
                 <span className={'argument math' + (exercises[ex].premises.length ? '' : ' theorem')}>
@@ -452,6 +528,7 @@ function NewExercise({
       {dirtyWarning}
       <div className="actions">
         <button onClick={closeDialog}>Cancelar</button>
+        {!own && <span className="selected-title">Seleção · {exercises[pick].name}</span>}
         <button className="primary" onClick={begin}>
           {sameFile ? 'Recomeçar' : 'Começar'}
         </button>
@@ -505,11 +582,23 @@ function ProofFile({
 function ReferenceButtons({ show }: { show: (which: 'keys' | 'help') => void }) {
   return (
     <div className="references">
-      <button className="shortcuts" onClick={() => show('keys')}>
+      <button
+        className="shortcuts"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true })
+          show('keys')
+        }}
+      >
         <Keyboard />
         Atalhos
       </button>
-      <button className="help" onClick={() => show('help')}>
+      <button
+        className="help"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true })
+          show('help')
+        }}
+      >
         <CircleHelp />
         Ajuda
       </button>
@@ -525,6 +614,55 @@ function ReferenceDialog({
   close: () => void
   profile: Profile
 }) {
+  if (modal === 'about') {
+    const repo = 'https://github.com/danieldurantepa/provas'
+    const external = { target: '_blank', rel: 'noopener noreferrer' }
+    return (
+      <Dialog title="Sobre o Provas" close={close}>
+        <section className="about">
+          <Emblem />
+          <h3>Provas</h3>
+          <small>{release}</small>
+          <p>
+            Editor didático de provas em dedução natural no estilo Fitch, para o ensino e a aprendizagem
+            de lógica. Versão atual dedicada à lógica proposicional, com suporte aos sistemas de{' '}
+            <i>Language, Proof and Logic</i> e <SystemName profile={PT} />.
+          </p>
+          <div className="about-links">
+            <a {...external} href={repo}>
+              Projeto no GitHub
+            </a>
+            <a {...external} href={repo + '/releases/latest'}>
+              Última versão
+            </a>
+          </div>
+          <p className="author-name">
+            <strong>Daniel Durante</strong>
+            <br />
+            Departamento de Filosofia
+            <br />
+            Universidade Federal do Rio Grande do Norte
+          </p>
+          <div className="about-links">
+            <a {...external} href="https://www.danieldurante.net.br/">
+              Página do autor
+            </a>
+            <a {...external} href="https://philpapers.org/archive/MAGPTN.pdf">
+              Para Tod<i>x</i>s – Natal
+            </a>
+          </div>
+          <p className="copyright">
+            © 2026 Daniel Durante. Software livre sob a{' '}
+            <a {...external} href={repo + '/blob/main/LICENSE'}>
+              Licença Pública Geral GNU, versão 3
+            </a>
+            .
+          </p>
+          <Credits />
+        </section>
+      </Dialog>
+    )
+  }
   if (modal === 'keys')
     return (
       <Dialog title="Atalhos" close={close}>
@@ -540,8 +678,28 @@ function ReferenceDialog({
   return null
 }
 
+function aboutTrigger(trigger: HTMLElement, detail: number) {
+  trigger.focus({ preventScroll: true })
+  trigger.toggleAttribute('data-about-pointer', detail > 0)
+}
 export function App() {
   useButtonHints()
+  useEffect(() => {
+    document.title = 'Provas ' + release + ' · Dedução natural'
+    // D60.2. Um toque pode manter :hover inclusive depois de retirar a citação.
+    // Os MouseEvents sintéticos não devem ser tratados como trackpad.
+    function pointer(e: PointerEvent) {
+      const root = document.documentElement
+      if (e.pointerType === 'mouse') root.removeAttribute('data-touch')
+      else if (e.type === 'pointerdown') root.setAttribute('data-touch', '')
+    }
+    document.addEventListener('pointerdown', pointer, true)
+    document.addEventListener('pointermove', pointer, true)
+    return () => {
+      document.removeEventListener('pointerdown', pointer, true)
+      document.removeEventListener('pointermove', pointer, true)
+    }
+  }, [])
   const [initial, launch] = useState<Attempt | null>(null)
   return initial ? <Editor initial={initial} /> : <Home launch={launch} />
 }
@@ -573,10 +731,17 @@ function Home({ launch }: { launch: (initial: Attempt) => void }) {
   return (
     <main className="home">
       <nav className="top">
-        <div className="brand">
+        <button
+          className="brand"
+          aria-label="Sobre o Provas"
+          onClick={(e) => {
+            aboutTrigger(e.currentTarget, e.detail)
+            dialog('about')
+          }}
+        >
           <Emblem />
           <strong>Provas</strong>
-        </div>
+        </button>
         <div className="profile">
           <label>
             Sistema <Systems value={profile} select={setProfile} label="Sistema" />
@@ -637,7 +802,7 @@ function Home({ launch }: { launch: (initial: Attempt) => void }) {
             <button aria-label="Escolher exercício" onClick={() => choose(false)}>
               <BookOpen />
               <span>
-                Escolher exercício<small>24 argumentos para praticar</small>
+                Escolher exercício<small>30 por níveis e 24 complementares</small>
               </span>
               <ArrowRight />
             </button>
@@ -668,7 +833,7 @@ function Home({ launch }: { launch: (initial: Attempt) => void }) {
         </section>
       </div>
       <footer>
-        <small>1.2.0</small>
+        <small>{release}</small>
         <ReferenceButtons show={dialog} />
       </footer>
       {modal === 'new' && (
@@ -696,6 +861,7 @@ function Editor({ initial }: { initial: Attempt }) {
   // D39. A visualização não altera o histórico, o JSON nem a seleção lógica.
   // O foco que um clique deixa num botão não é uma escolha do botão por Tab.
   const clickedControl = useRef<Element | null>(null)
+  const [virtual, setVirtual] = useTouchKeyboard()
   const [reading, setReading] = useState(false)
   const [focusRequest, requestFocus] = useState<{ id: string; caret?: number } | null>({
     id: frame.focusID,
@@ -721,6 +887,10 @@ function Editor({ initial }: { initial: Attempt }) {
   const firstBad = book.rows.find((r) => results.get(r.line.id)?.state !== 'ok')
   const scope = current.path.at(-1)
   const enclosing = scope ? book.blocks.get(scope) : undefined
+  // D61.1. Apagar a continuação não reabre o bloco. Na última linha,
+  // permita sair dele de novo, sempre para o nível imediatamente externo.
+  const canExit =
+    !reading && !!enclosing && (enclosing.block.open || enclosing.last.line.id === active.id)
   const canDelete = active.kind !== 'premise'
   const [waiting, setWaiting] = useState<Request | null>(null)
   const pendingRequest =
@@ -753,8 +923,31 @@ function Editor({ initial }: { initial: Attempt }) {
     el.focus({ preventScroll: true })
     el.scrollIntoView({ block: 'nearest' })
     const pos = focusRequest.caret ?? el.value.length
-    el.setSelectionRange(pos, pos)
+    position(el, pos)
   }, [focusRequest])
+  function toggleKeyboard() {
+    if (reading || virtual === null) return
+    const prior = active.kind === 'premise' ? null : inputOf(active.id)
+    const range =
+      prior &&
+      ([prior.selectionStart, prior.selectionEnd, prior.selectionDirection === 'backward'] as const)
+    if (virtual) requestKeyboard('hide')
+    prior?.blur()
+    // D60.3. Trocar efetivamente o campo dentro do gesto. O controle anterior
+    // não pode mais receber digitação atrasada depois do bloqueio.
+    flushSync(() => setVirtual(!virtual))
+    const next = inputOf(active.id)
+    if (!next || !range) return
+    if (virtual) {
+      // A linha conserva o foco lógico. Nenhuma área de texto recebe foco.
+      next.closest<HTMLElement>('.formula-entry')?.focus({ preventScroll: true })
+      position(next, ...range)
+    } else {
+      next.focus({ preventScroll: true })
+      position(next, ...range)
+      requestKeyboard('show')
+    }
+  }
   function read() {
     setDenial('')
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -1026,6 +1219,9 @@ function Editor({ initial }: { initial: Attempt }) {
     const from = el?.selectionStart ?? active.text.length,
       to = el?.selectionEnd ?? from
     const { text, caret } = insertAt(active.text, from, to, s)
+    applyText(text, caret)
+  }
+  function applyText(text: string, caret: number) {
     change(
       (_, __, r) => {
         r.line.text = text
@@ -1100,7 +1296,7 @@ function Editor({ initial }: { initial: Attempt }) {
               openSubproof()
               break
             case 'close':
-              if (enclosing?.block.open) closeSubproof()
+              if (canExit) closeSubproof()
               break
             case 'remove':
               askRemove()
@@ -1232,10 +1428,17 @@ function Editor({ initial }: { initial: Attempt }) {
       className={reading ? 'reading' : ''}
     >
       <nav className="top">
-        <div className="brand">
+        <button
+          className="brand"
+          aria-label="Sobre o Provas"
+          onClick={(e) => {
+            aboutTrigger(e.currentTarget, e.detail)
+            dialog('about')
+          }}
+        >
           <Emblem />
           <strong>Provas</strong>
-        </div>
+        </button>
         <Menu label="Arquivo">
           <button onClick={openNew}>
             <FilePlus2 />
@@ -1256,6 +1459,16 @@ function Editor({ initial }: { initial: Attempt }) {
           <button onClick={() => askDownload()}>
             <Download />
             Baixar cópia…
+          </button>
+          <hr />
+          <button
+            onClick={(e) => {
+              const trigger = e.currentTarget.closest('details')?.querySelector('summary')
+              if (trigger) aboutTrigger(trigger, e.detail)
+              dialog('about')
+            }}
+          >
+            <Info /> Sobre o Provas
           </button>
         </Menu>
         <Menu label="Editar">
@@ -1345,7 +1558,6 @@ function Editor({ initial }: { initial: Attempt }) {
         <div className="group undo">
           <button
             aria-label="Desfazer"
-
             disabled={reading || !undo.current.length}
             data-key={hints.undo}
             onClick={() => history(true)}
@@ -1354,7 +1566,6 @@ function Editor({ initial }: { initial: Attempt }) {
           </button>
           <button
             aria-label="Refazer"
-
             disabled={reading || !redo.current.length}
             data-key={hints.redo}
             onClick={() => history(false)}
@@ -1393,7 +1604,7 @@ function Editor({ initial }: { initial: Attempt }) {
             <Emblem />
             Nova subprova
           </button>
-          <button data-key={hints.close} onClick={closeSubproof} disabled={!enclosing?.block.open}>
+          <button data-key={hints.close} onClick={closeSubproof} disabled={!canExit}>
             <CornerDownLeft />
             Encerrar subprova
           </button>
@@ -1428,6 +1639,21 @@ function Editor({ initial }: { initial: Attempt }) {
           ))}
           <Letters statement={[...problem.premises, problem.goal].join('\n')} insert={addText} />
         </div>
+        {virtual !== null && (
+          <TouchControls
+            enabled={virtual}
+            reading={reading}
+            locked={active.kind === 'premise'}
+            toggle={toggleKeyboard}
+            edit={(op) => {
+              const t = inputOf(active.id)
+              if (t) {
+                focusKeepingRange(t)
+                move(t, op, applyText)
+              }
+            }}
+          />
+        )}
         <div className="zoom">
           <span>Zoom da prova</span>
           <button
@@ -1450,6 +1676,7 @@ function Editor({ initial }: { initial: Attempt }) {
         </div>
       </div>
       <ProofTable
+        virtual={virtual}
         selecting={selecting}
         extract={(text) =>
           change((_, __, t) => {
